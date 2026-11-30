@@ -1,65 +1,110 @@
-﻿# Driftless
+# Driftless
 
-Une app Windows simple et belle pour les manettes **DualShock 4** et **DualSense** :
-couleur de la lightbar, effets, profils, et bientÃ´t remap des touches, zones mortes anti-drift et scripts Lua.
+Driftless est un projet que je développe pour avoir une application Windows qui permet de personnaliser ses manettes PlayStation directement depuis son PC.
 
-> Projet indÃ©pendant, non affiliÃ© Ã  Sony Interactive Entertainment.
-> Â« PlayStation Â», Â« DualShock Â» et Â« DualSense Â» sont des marques de Sony.
+L'idée est de pouvoir gérer facilement la lumière de sa manette, créer différents profils et ajouter progressivement d'autres fonctionnalités comme le remapping des touches, la gestion des zones mortes et les scripts Lua.
 
-## FonctionnalitÃ©s (phase 1)
+Le projet prend en charge les **DualShock 4** et **DualSense**, en USB comme en Bluetooth.
 
-- DualShock 4 et DualSense, en USB et en Bluetooth, plusieurs manettes Ã  la fois
-- Couleur libre, 8 effets : fixe, respiration, arc-en-ciel, battement, batterie, flamme, gyrophare, dÃ©gradÃ©
-- Profils nommÃ©s, et un profil diffÃ©rent par manette si tu veux
-- LED joueur de la DualSense
-- Alerte batterie faible (la lightbar clignote en rouge)
-- Vue de face faÃ§on Â« input overlay Â» : touches qui s'allument, repÃ¨re des sticks, jauges L2/R2, pavÃ© tactile
-- IcÃ´ne prÃ¨s de l'horloge : l'app continue en arriÃ¨re-plan, changement de profil en un clic droit
-- Lancement avec Windows (optionnel)
+> Projet indépendant, non affilié à Sony Interactive Entertainment.  
+> « PlayStation », « DualShock » et « DualSense » sont des marques de Sony.
 
-## Feuille de route
+## Fonctionnalités actuelles (Phase 1)
 
-| Phase | Contenu | Ã‰tat |
+Pour cette première phase, je me suis concentré sur la personnalisation de la manette et la gestion des profils.
+
+- Compatibilité DualShock 4 et DualSense (USB et Bluetooth).
+- Gestion de plusieurs manettes en même temps.
+- Personnalisation de la couleur de la lightbar.
+- 8 effets lumineux : fixe, respiration, arc-en-ciel, battement, batterie, flamme, gyrophare et dégradé.
+- Création de profils personnalisés.
+- Possibilité d'avoir un profil différent pour chaque manette.
+- Gestion de la LED joueur sur DualSense.
+- Alerte lorsque la batterie est faible.
+- Vue de la manette avec les touches, les sticks, les gâchettes et le pavé tactile.
+- Application accessible depuis la barre des tâches Windows.
+- Possibilité de lancer automatiquement l'application au démarrage de Windows.
+
+## Roadmap
+
+Voici les prochaines étapes que je prévois pour le projet.
+
+| Phase | Objectif | État |
 |---|---|---|
-| 1 | LumiÃ¨re, profils, DS4 + DualSense, barre des tÃ¢ches | âœ… |
-| 2 | Remap des touches, zones mortes et calibration du drift, profil par jeu (manette virtuelle via ViGEmBus + HidHide) | Ã  venir |
-| 3 | Scripts Lua (bac Ã  sable, sans accÃ¨s aux fichiers ni au systÃ¨me) | Ã  venir |
-| 4 | Synchro musique, mode ambilight, raccourcis globaux, mises Ã  jour auto, anglais | Ã  venir |
+| 1 | Gestion de la lumière, profils, DualShock 4, DualSense et barre des tâches | Terminé |
+| 2 | Remapping des touches, zones mortes, calibration du drift et profils par jeu | À venir |
+| 3 | Intégration de scripts Lua avec un environnement sécurisé | À venir |
+| 4 | Synchronisation musicale, mode Ambilight, raccourcis globaux, mises à jour automatiques et traduction anglaise | À venir |
 
-## Construire
+## Installation et compilation
 
-PrÃ©requis : [.NET 8 SDK](https://dotnet.microsoft.com/download), [Node.js](https://nodejs.org) et le runtime WebView2 (dÃ©jÃ  prÃ©sent sur Windows 11).
+Pour compiler le projet, il faut avoir installé :
+
+- [.NET 8 SDK](https://dotnet.microsoft.com/download)
+- [Node.js](https://nodejs.org)
+- Le runtime WebView2 (normalement déjà présent sur Windows 11).
+
+Depuis le dossier du projet, lancer PowerShell :
 
 ```powershell
-.\build.ps1          # crÃ©e dist\Driftless.exe (un seul fichier autonome)
-.\build.ps1 -Run     # lance la version de dÃ©veloppement
+.\build.ps1
 ```
 
-Pour travailler l'interface seule dans un navigateur (avec un faux cÅ“ur) : `cd ui; npm run watch`, puis servir `src/Driftless/wwwroot`.
+Cela permet de générer `dist\Driftless.exe`, une version autonome de l'application.
 
-## Structure
+Pour lancer directement la version de développement :
 
-```
-src/Driftless/        app Windows (.NET 8, WinForms + WebView2)
-  Core/               manettes (HID), Ã©clairage, rÃ©glages, dÃ©marrage auto
-  TrayApp.cs          icÃ´ne de la barre des tÃ¢ches, cycle de vie
-  MainForm.cs         fenÃªtre + pont avec l'interface
-ui/                   interface HTML + visuels SVG des manettes (compilÃ©e dans src/Driftless/wwwroot)
-tools/make_icon.py    gÃ©nÃ¨re l'icÃ´ne
+```powershell
+.\build.ps1 -Run
 ```
 
-Les rÃ©glages sont dans `%APPDATA%\Driftless\settings.json`.
+Il est également possible de travailler uniquement sur l'interface depuis un navigateur :
 
-## Scripts et responsabilitÃ©
+```powershell
+cd ui
+npm run watch
+```
 
-Les scripts Lua (phase 3) sont Ã©crits et partagÃ©s par les utilisateurs. Certains jeux en ligne interdisent
-les macros ou repÃ¨rent les manettes virtuelles : chacun reste responsable de ce qu'il utilise.
+Il faut ensuite servir le contenu de `src/Driftless/wwwroot`.
 
-## CrÃ©dits
+## Organisation du projet
 
-- Visuels 2D des manettes : [Gamepad Asset Pack](https://github.com/AL2009man/Gamepad-Asset-Pack) par AL2009man,
-  licence MIT (texte complet dans `ui/public/pads/LICENSE-Gamepad-Asset-Pack.txt`)
-- IcÃ´nes [Lucide](https://lucide.dev) (ISC)
-- [HidSharp](https://www.zer7.com/software/hidsharp) (Apache 2.0)
-- L'ancienne vue 3D est gardÃ©e dans `archive/3d/` (crÃ©dits des modÃ¨les dans son README)
+Voici comment le projet est organisé actuellement :
 
+```text
+src/Driftless/
+    Core/               Gestion des manettes, HID, éclairage et paramètres
+    TrayApp.cs          Gestion de l'icône et de l'application en arrière-plan
+    MainForm.cs         Fenêtre principale et communication avec l'interface
+
+ui/                     Interface HTML et visuels SVG des manettes
+tools/make_icon.py      Génération de l'icône de l'application
+```
+
+L'application utilise **.NET 8, WinForms et WebView2** pour la partie Windows, avec une interface HTML intégrée.
+
+Les paramètres de l'utilisateur sont enregistrés ici :
+
+```text
+%APPDATA%\Driftless\settings.json
+```
+
+## Scripts et utilisation
+
+Les scripts Lua prévus pour la phase 3 pourront être créés et partagés par les utilisateurs.
+
+L'objectif est de garder un environnement isolé pour ces scripts, sans accès direct aux fichiers ou au système.
+
+Attention : certains jeux en ligne interdisent les macros ou l'utilisation de manettes virtuelles. Il appartient à chaque utilisateur de vérifier les règles des jeux auxquels il joue.
+
+## Crédits
+
+Quelques ressources utilisées dans le projet :
+
+- [Gamepad Asset Pack](https://github.com/AL2009man/Gamepad-Asset-Pack) par AL2009man (MIT).
+- [Lucide](https://lucide.dev) pour les icônes (ISC).
+- [HidSharp](https://www.zer7.com/software/hidsharp) pour la communication avec les périphériques HID (Apache 2.0).
+
+Les licences sont conservées dans le projet.
+
+L'ancienne interface 3D est également conservée dans `archive/3d/`, avec ses propres crédits dans le README correspondant.
