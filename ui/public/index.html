@@ -1,0 +1,185 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self' blob: data:">
+<title>Driftless</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <div class="bg" id="bg"></div>
+  <div class="bg-dim" id="bgDim"></div>
+  <main class="pad-stage"><div class="pad" id="pad"></div></main>
+  <div class="loader" id="loader"><div class="spinner"></div>Chargement…</div>
+
+  <!-- manettes connectées -->
+  <section class="pads glass" id="padsCard">
+    <div class="pads-empty" id="padsEmpty">
+      <div class="dot searching"></div>
+      <div>
+        <div class="title">Recherche de manette…</div>
+        <div class="sub">Branche ta DualShock 4 ou DualSense en USB, ou connecte-la en Bluetooth.</div>
+        <div class="sub tip">Ferme DS4Windows s'il est ouvert : il bloque la manette.</div>
+      </div>
+    </div>
+    <div class="pad-list" id="padList"></div>
+  </section>
+
+  <!-- accueil : la manette elle-même -->
+  <section class="home" id="home">
+    <div class="home-title" id="homeTitle" hidden>
+      <h1 id="padName">DualShock 4</h1>
+      <div class="home-meta">
+        <span class="conn" id="padConn"></span>
+        <button class="link" id="wrongModel">Ce n'est pas le bon modèle ?</button>
+      </div>
+      <div class="segmented model-choice" id="modelOverride" hidden>
+        <button data-model="ds4">DualShock 4</button>
+        <button data-model="dualsense">DualSense</button>
+        <button data-model="">Automatique</button>
+      </div>
+    </div>
+
+    <div class="picker" id="picker" hidden>
+      <div class="picker-label">Choisir un modèle à prévisualiser</div>
+      <div class="picker-cards">
+        <button class="model-card" data-model="ds4">
+          <div class="thumb"><img src="pads/ds4.svg" alt=""></div>
+          <span>DualShock 4</span>
+        </button>
+        <button class="model-card" data-model="dualsense">
+          <div class="thumb"><img src="pads/dualsense.svg" alt=""></div>
+          <span>DualSense</span>
+        </button>
+      </div>
+    </div>
+  </section>
+  <div class="hint" id="hint">Appuie sur les touches : elles s'allument sur la manette</div>
+
+  <!-- panneau principal -->
+  <aside class="panel glass" id="panel">
+    <nav class="tabs" id="tabs">
+      <button data-tab="light" class="active">Lumière</button>
+      <button data-tab="settings">Réglages</button>
+    </nav>
+
+    <div class="tab" data-tab="light">
+      <div class="section">
+        <div class="eyebrow">Profil <span class="profile-actions"><button id="renameProfile" title="Renommer">Renommer</button><button id="deleteProfile" title="Supprimer">Supprimer</button></span></div>
+        <div class="profiles" id="profiles"></div>
+      </div>
+
+      <div class="preview">
+        <div class="preview-swatch" id="previewSwatch"></div>
+        <div class="preview-info">
+          <div class="eyebrow">Couleur</div>
+          <input class="hex" id="hex" spellcheck="false" maxlength="7" value="#3B82F6">
+        </div>
+      </div>
+
+      <div class="section">
+        <div class="swatches" id="swatches"></div>
+      </div>
+
+      <div class="section sliders">
+        <label><span class="eyebrow">Teinte</span><input type="range" id="hue" min="0" max="360"></label>
+        <label><span class="eyebrow">Saturation</span><input type="range" id="sat" min="0" max="100"></label>
+        <label><span class="eyebrow">Luminosité <b id="briVal"></b></span><input type="range" id="bri" min="0" max="100"></label>
+      </div>
+
+      <div class="section">
+        <div class="eyebrow">Effet</div>
+        <div class="effects" id="effects">
+          <button data-effect="fixed">Fixe</button>
+          <button data-effect="breath">Respiration</button>
+          <button data-effect="rainbow">Arc-en-ciel</button>
+          <button data-effect="pulse">Battement</button>
+          <button data-effect="battery">Batterie</button>
+          <button data-effect="candle">Flamme</button>
+          <button data-effect="police">Gyrophare</button>
+          <button data-effect="gradient">Dégradé</button>
+        </div>
+        <div class="effect-hint" id="effectHint"></div>
+        <label class="row-slider" id="speedRow"><span class="eyebrow">Vitesse</span><input type="range" id="speed" min="1" max="100"></label>
+        <div id="color2Row" class="sliders color2">
+          <label><span class="eyebrow">Deuxième couleur <i class="mini-swatch" id="swatch2"></i></span><input type="range" id="hue2" min="0" max="360"></label>
+          <label><span class="eyebrow">Saturation 2</span><input type="range" id="sat2" min="0" max="100"></label>
+        </div>
+      </div>
+
+      <div class="section">
+        <div class="eyebrow">LED joueur <span class="muted-tag">DualSense</span></div>
+        <div class="segmented leds" id="leds">
+          <button data-led="-1">Auto</button>
+          <button data-led="0">Off</button>
+          <button data-led="1">1</button>
+          <button data-led="2">2</button>
+          <button data-led="3">3</button>
+          <button data-led="4">4</button>
+          <button data-led="5">Toutes</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="tab" data-tab="settings" hidden>
+      <div class="section">
+        <div class="eyebrow">Thème de l'interface</div>
+        <div class="segmented" id="uiTheme">
+          <button data-theme="system">Système</button>
+          <button data-theme="light">Clair</button>
+          <button data-theme="dark">Sombre</button>
+        </div>
+      </div>
+
+      <div class="section">
+        <div class="eyebrow">Fond de la scène</div>
+        <div class="segmented" id="bgMode">
+          <button data-bg="black">Noir uni</button>
+          <button data-bg="image">Personnalisé</button>
+          <button data-bg="wallpaper">Fond du PC</button>
+        </div>
+        <div class="bg-controls" id="bgControls">
+          <button class="btn-ghost" id="pickBg">Choisir une image…</button>
+        </div>
+        <label class="row-slider" id="bgDimRow"><span class="eyebrow">Assombrir le fond <b id="bgDimVal"></b></span><input type="range" id="bgDimRange" min="0" max="90"></label>
+        <div class="effect-hint" id="bgHint"></div>
+        <input type="file" id="bgFile" accept="image/png,image/jpeg,image/webp" hidden>
+      </div>
+
+      <div class="section toggles">
+        <label class="toggle"><input type="checkbox" id="startWithWindows"><i></i><span>Lancer Driftless avec Windows<small>Démarre discrètement dans la barre des tâches</small></span></label>
+        <label class="toggle"><input type="checkbox" id="closeToTray"><i></i><span>Garder en arrière-plan à la fermeture<small>Les effets continuent, l'icône reste près de l'horloge</small></span></label>
+        <label class="toggle"><input type="checkbox" id="lowBatteryAlert"><i></i><span>Alerte batterie faible<small>La lightbar clignote en rouge sous 15 %</small></span></label>
+        <label class="toggle"><input type="checkbox" id="balanceBrightness"><i></i><span>Luminosité égale entre les couleurs<small>Atténue le vert, le jaune et le blanc pour qu'ils ne paraissent pas plus forts que le bleu ou le rouge</small></span></label>
+      </div>
+
+      <div class="section roadmap">
+        <div class="eyebrow">Bientôt dans Driftless</div>
+        <ul>
+          <li>Remap de toutes les touches</li>
+          <li>Zones mortes et correction du stick drift</li>
+          <li>Scripts Lua</li>
+        </ul>
+      </div>
+      <div class="footer-actions">
+        <button class="btn-ghost danger" id="quit">Quitter Driftless</button>
+      </div>
+      <div class="version">Driftless 0.1 · phase 1<br>Visuels des manettes : Gamepad Asset Pack par AL2009man (MIT)<br>Icônes Lucide (ISC)</div>
+    </div>
+  </aside>
+
+  <!-- boîte de dialogue (renommer un profil) -->
+  <dialog id="dialog" class="glass">
+    <form method="dialog">
+      <div class="eyebrow" id="dialogTitle">Nom du profil</div>
+      <input id="dialogInput" maxlength="40" autocomplete="off">
+      <div class="dialog-actions">
+        <button value="cancel" class="btn-ghost">Annuler</button>
+        <button value="ok" class="btn-primary" id="dialogOk">OK</button>
+      </div>
+    </form>
+  </dialog>
+
+  <script src="app.js"></script>
+</body>
+</html>

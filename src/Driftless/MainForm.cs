@@ -1,0 +1,272 @@
+using System.Reflection;
+using System.Runtime.InteropServices;
+using System.Text.Json;
+using System.Text.Json.Nodes;
+using Driftless.Core;
+using Microsoft.Web.WebView2.Core;
+using Microsoft.Web.WebView2.WinForms;
+
+namespace Driftless;
+
+/// <summary>Fenêtre principale : héberge l'interface HTML/3D dans WebView2 et fait le pont avec le cœur.</summary>
+public sealed class MainForm : Form
+{
+    const string Host = "https://app.driftless/";
+
+    readonly TrayApp _app;
+    readonly WebView2 _web = new() { Dock = DockStyle.Fill, DefaultBackgroundColor = Color.FromArgb(7, 8, 12) };
+    readonly System.Windows.Forms.Timer _stateTimer = new() { Interval = 16 };
+    bool _ready;
+
+    public MainForm(TrayApp app)
+    {
+        _app = app;
+        Text = "Driftless";
+        Icon = TrayApp.AppIcon;
+        BackColor = Color.FromArgb(7, 8, 12);
+        StartPosition = FormStartPosition.CenterScreen;
+        MinimumSize = new Size(1000, 660);
+        Size = new Size(1320, 840);
+        Controls.Add(_web);
+
+        _stateTimer.Tick += (_, _) => PushState();
+        _app.Pads.Changed += () => BeginInvokeSafe(PushState);
+        Microsoft.Win32.SystemEvents.UserPreferenceChanged += OnUserPreferenceChanged;
+    }
+
+    protected override void Dispose(bool disposing)
+    {
+        Microsoft.Win32.SystemEvents.UserPreferenceChanged -= OnUserPreferenceChanged;
+        base.Dispose(disposing);
+    }
+
+    // le fond d'écran Windows a changé (ou le diaporama est passé à l'image suivante)
+    int _wallpaperVersion = 1;
+    void OnUserPreferenceChanged(object? sender, Microsoft.Win32.UserPreferenceChangedEventArgs e)
+    {
+        if (e.Category is not (Microsoft.Win32.UserPreferenceCategory.Desktop or Microsoft.Win32.UserPreferenceCategory.General)) return;
+        BeginInvokeSafe(() => { _wallpaperVersion++; PushWallpaper(); });
+    }
+
+    void PushWallpaper()
+    {
+        if (!_ready || IsDisposed) return;
+        Post(new { type = "wallpaper", version = _wallpaperVersion, hasImage = Wallpaper.ImagePath() != null, color = Wallpaper.SolidColor() });
+    }
+
+    /// <summary>Barre de titre assortie au thème de l'interface.</summary>
+    void ApplyTitleBar(bool dark)
+    {
+        if (!IsHandleCreated) return;
+        int on = dark ? 1 : 0;
+        int caption = dark ? 0x001B1410 : 0x00F8F6F4;   // BGR
+        int text = dark ? 0x00F7F1EE : 0x00211815;
+        DwmSetWindowAttribute(Handle, 20, ref on, 4);
+        DwmSetWindowAttribute(Handle, 35, ref caption, 4);
+        DwmSetWindowAttribute(Handle, 36, ref text, 4);
+    }
+
+    protected override void OnHandleCreated(EventArgs e)
+    {
+        base.OnHandleCreated(e);
+        ApplyTitleBar(true);
+    }
+
+    protected override async void OnLoad(EventArgs e)
+    {
+        base.OnLoad(e);
+        try
+        {
+            var dataDir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Driftless", "WebView2");
+            var env = await CoreWebView2Environment.CreateAsync(null, dataDir);
+            await _web.EnsureCoreWebView2Async(env);
+        }
+        catch (Exception ex)
+        {
+            MessageBox.Show(this,
+                "Impossible de démarrer l'affichage (WebView2).\n\nInstalle « Microsoft Edge WebView2 Runtime » puis relance Driftless.\n\n" + ex.Message,
+                "Driftless", MessageBoxButtons.OK, MessageBoxIcon.Error);
+            return;
+        }
+
+        var core = _web.CoreWebView2;
+        core.Settings.AreDevToolsEnabled = System.Diagnostics.Debugger.IsAttached || Environment.GetEnvironmentVariable("DRIFTLESS_DEVTOOLS") == "1";
+        core.Settings.AreDefaultContextMenusEnabled = false;
+        core.Settings.IsStatusBarEnabled = false;
+        core.Settings.IsZoomControlEnabled = false;
+        core.Settings.AreBrowserAcceleratorKeysEnabled = false;
+        core.AddWebResourceRequestedFilter(Host + "*", CoreWebView2WebResourceContext.All);
+        core.WebResourceRequested += ServeEmbedded;
+        core.NewWindowRequested += (_, a) => a.Handled = true;
+        core.WebMessageReceived += OnMessage;
+        core.Navigate(Host + "index.html");
+    }
+
+    protected override void OnVisibleChanged(EventArgs e)
+    {
+        base.OnVisibleChanged(e);
+        _stateTimer.Enabled = Visible && _ready;
+    }
+
+    // ---------- fichiers de l'interface (embarqués dans l'exe) ----------
+    // MSBuild garde les "\" des sous-dossiers dans les noms de ressources : on les normalise.
+    static readonly Dictionary<string, string> Resources = Assembly.GetExecutingAssembly().GetManifestResourceNames()
+        .ToDictionary(n => n.Replace('\\', '/'), n => n, StringComparer.OrdinalIgnoreCase);
+
+    void ServeEmbedded(object? sender, CoreWebView2WebResourceRequestedEventArgs e)
+    {
+        var path = Uri.UnescapeDataString(new Uri(e.Request.Uri).AbsolutePath.TrimStart('/'));
+        if (path.Length == 0) path = "index.html";
+        if (path == "user/wallpaper")
+        {
+            var file = Wallpaper.ImagePath();
+            if (file != null)
+            {
+                try
+                {
+                    var bytes = File.ReadAllBytes(file);
+                    e.Response = _web.CoreWebView2.Environment.CreateWebResourceResponse(new MemoryStream(bytes), 200, "OK",
+                        $"Content-Type: {Wallpaper.Mime(bytes)}\r\nCache-Control: no-store");
+                    return;
+                }
+                catch { }
+            }
+            e.Response = _web.CoreWebView2.Environment.CreateWebResourceResponse(null, 404, "Not Found", "");
+            return;
+        }
+        if (path == "user/background")
+        {
+            if (File.Exists(BackgroundPath))
+            {
+                var mimeType = File.Exists(BackgroundMimePath) ? File.ReadAllText(BackgroundMimePath) : "image/jpeg";
+                var bg = new MemoryStream(File.ReadAllBytes(BackgroundPath));
+                e.Response = _web.CoreWebView2.Environment.CreateWebResourceResponse(bg, 200, "OK", $"Content-Type: {mimeType}\r\nCache-Control: no-store");
+            }
+            else e.Response = _web.CoreWebView2.Environment.CreateWebResourceResponse(null, 404, "Not Found", "");
+            return;
+        }
+        var stream = Resources.TryGetValue("wwwroot/" + path, out var name)
+            ? Assembly.GetExecutingAssembly().GetManifestResourceStream(name) : null;
+        if (stream == null)
+        {
+            e.Response = _web.CoreWebView2.Environment.CreateWebResourceResponse(null, 404, "Not Found", "");
+            return;
+        }
+        var mime = Path.GetExtension(path).ToLowerInvariant() switch
+        {
+            ".html" => "text/html; charset=utf-8",
+            ".js" => "text/javascript; charset=utf-8",
+            ".css" => "text/css; charset=utf-8",
+            ".glb" => "model/gltf-binary",
+            ".png" => "image/png",
+            ".svg" => "image/svg+xml",
+            ".woff2" => "font/woff2",
+            _ => "application/octet-stream",
+        };
+        e.Response = _web.CoreWebView2.Environment.CreateWebResourceResponse(stream, 200, "OK", $"Content-Type: {mime}");
+    }
+
+    // ---------- messages de l'interface ----------
+    void OnMessage(object? sender, CoreWebView2WebMessageReceivedEventArgs e)
+    {
+        JsonNode? msg;
+        try { msg = JsonNode.Parse(e.WebMessageAsJson); } catch { return; }
+        switch ((string?)msg?["type"])
+        {
+            case "ready":
+                _ready = true;
+                PushSettings();
+                PushWallpaper();
+                PushState();
+                _stateTimer.Enabled = Visible;
+                break;
+
+            case "settings":
+                var next = msg!["settings"].Deserialize<AppSettings>(SettingsStore.Json);
+                if (next == null) return;
+                bool autostartChanged = next.StartWithWindows != _app.Settings.Current.StartWithWindows;
+                next.TrayHintShown = _app.Settings.Current.TrayHintShown;
+                _app.Settings.Replace(next);
+                if (autostartChanged) Autostart.Apply(next.StartWithWindows);
+                break;
+
+            case "setBackground":
+                SaveBackground((string?)msg!["dataUrl"]);
+                break;
+
+            case "theme":
+                ApplyTitleBar((bool?)msg!["dark"] ?? true);
+                break;
+
+            case "quit":
+                _app.Quit();
+                break;
+        }
+    }
+
+    // ---------- fond d'écran personnalisé ----------
+    static string BackgroundPath => Path.Combine(SettingsStore.Folder, "background.img");
+    static string BackgroundMimePath => Path.Combine(SettingsStore.Folder, "background.mime");
+
+    void SaveBackground(string? dataUrl)
+    {
+        // "data:image/png;base64,...."
+        if (dataUrl == null || !dataUrl.StartsWith("data:image/")) return;
+        int comma = dataUrl.IndexOf(',');
+        int semi = dataUrl.IndexOf(';');
+        if (comma < 0 || semi < 0 || semi > comma) return;
+        var mime = dataUrl[5..semi];
+        try
+        {
+            var bytes = Convert.FromBase64String(dataUrl[(comma + 1)..]);
+            Directory.CreateDirectory(SettingsStore.Folder);
+            File.WriteAllBytes(BackgroundPath, bytes);
+            File.WriteAllText(BackgroundMimePath, mime);
+            _app.Settings.Update(s => { s.Background = "image"; s.BackgroundVersion++; });
+        }
+        catch { }
+    }
+
+    public void PushSettings()
+    {
+        if (!_ready || IsDisposed) return;
+        Post(new { type = "settings", settings = _app.Settings.Current });
+    }
+
+    void PushState()
+    {
+        if (!_ready || IsDisposed) return;
+        var settings = _app.Settings.Current;
+        var pads = _app.Pads.Pads.Select(p =>
+        {
+            var input = p.Snapshot();
+            return new
+            {
+                id = p.Id,
+                key = p.Key,
+                kind = p.Kind,
+                model = settings.ModelOverrides.TryGetValue(p.Key, out var m) ? m : p.Kind,
+                connection = p.Connection,
+                slot = p.Slot,
+                profile = settings.ProfileFor(p.Key).Id,
+                color = p.DisplayColor.ToArray(),
+                input,
+            };
+        });
+        Post(new { type = "state", preview = _app.Lighting.Preview.ToArray(), pads });
+    }
+
+    void Post(object message)
+    {
+        try { _web.CoreWebView2?.PostWebMessageAsJson(JsonSerializer.Serialize(message, SettingsStore.Json)); }
+        catch { }
+    }
+
+    void BeginInvokeSafe(Action a)
+    {
+        if (IsHandleCreated && !IsDisposed) BeginInvoke(a);
+    }
+
+    [DllImport("dwmapi.dll")]
+    static extern int DwmSetWindowAttribute(IntPtr hwnd, int attr, ref int value, int size);
+}

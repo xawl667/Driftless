@@ -1,0 +1,10 @@
+bin/
+obj/
+dist/
+node_modules/
+src/Driftless/wwwroot/
+*.user
+.vs/
+
+# modèles 3D de l'ancienne vue (gardés en local, licence DS4 inconnue)
+archive/3d/models/

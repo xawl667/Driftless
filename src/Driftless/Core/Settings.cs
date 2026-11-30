@@ -1,0 +1,175 @@
+using System.Text.Json;
+using System.Text.Json.Serialization;
+
+namespace Driftless.Core;
+
+public sealed class Profile
+{
+    public string Id { get; set; } = Guid.NewGuid().ToString("N")[..8];
+    public string Name { get; set; } = "Profil";
+    public double H { get; set; } = 221;
+    public double S { get; set; } = 100;
+    public double B { get; set; } = 100;
+    /// <summary>Deuxième couleur (dégradé, gyrophare).</summary>
+    public double H2 { get; set; } = 330;
+    public double S2 { get; set; } = 100;
+    /// <summary>fixed | breath | rainbow | pulse | battery | candle | police | gradient</summary>
+    public string Effect { get; set; } = "fixed";
+    public int Speed { get; set; } = 40;
+    /// <summary>LED joueur DualSense : -1 auto (selon l'ordre de connexion), 0 éteint, 1-4 joueur, 5 toutes.</summary>
+    public int PlayerLed { get; set; } = -1;
+}
+
+public sealed class AppSettings
+{
+    public string ActiveProfile { get; set; } = "";
+    public List<Profile> Profiles { get; set; } = [];
+    /// <summary>Profil attribué à une manette précise (clé = numéro de série / chemin).</summary>
+    public Dictionary<string, string> Assignments { get; set; } = [];
+    public bool StartWithWindows { get; set; }
+    public bool CloseToTray { get; set; } = true;
+    public bool LowBatteryAlert { get; set; } = true;
+    public bool Motion { get; set; }
+    /// <summary>Corrige l'écart de luminosité perçue entre les couleurs (le vert paraît plus fort que le bleu).</summary>
+    public bool BalanceBrightness { get; set; } = true;
+    /// <summary>Thème de l'interface : system | dark | light</summary>
+    public string UiTheme { get; set; } = "system";
+    /// <summary>Modèle choisi à la main pour une manette (clé = numéro de série), si la détection se trompe.</summary>
+    public Dictionary<string, string> ModelOverrides { get; set; } = [];
+    /// <summary>Modèle affiché quand aucune manette n'est branchée : ds4 | dualsense</summary>
+    public string PreviewModel { get; set; } = "ds4";
+    /// <summary>Fond de la scène : black | image | wallpaper (fond d'écran Windows)</summary>
+    public string Background { get; set; } = "black";
+    /// <summary>Assombrissement du fond d'écran, 0-90 %.</summary>
+    public int BackgroundDim { get; set; } = 40;
+    /// <summary>Change à chaque nouvelle image (évite le cache).</summary>
+    public int BackgroundVersion { get; set; }
+    public bool TrayHintShown { get; set; }
+
+    public Profile Active => Profiles.FirstOrDefault(p => p.Id == ActiveProfile) ?? Profiles[0];
+
+    public Profile ProfileFor(string padKey) =>
+        Assignments.TryGetValue(padKey, out var id) && Profiles.FirstOrDefault(p => p.Id == id) is { } p ? p : Active;
+
+    public static AppSettings CreateDefault()
+    {
+        var s = new AppSettings
+        {
+            Profiles =
+            [
+                new Profile { Name = "Bleu nuit", H = 221, S = 100, B = 100 },
+                new Profile { Name = "Rouge", H = 0, S = 100, B = 100, Effect = "breath", Speed = 30 },
+                new Profile { Name = "Arc-en-ciel", H = 0, S = 100, B = 100, Effect = "rainbow", Speed = 25 },
+                new Profile { Name = "Batterie", H = 120, S = 100, B = 100, Effect = "battery" },
+            ],
+        };
+        s.ActiveProfile = s.Profiles[0].Id;
+        return s;
+    }
+
+    /// <summary>Corrige les valeurs invalides venant du disque ou de l'interface.</summary>
+    public void Normalize()
+    {
+        if (Profiles.Count == 0) Profiles = CreateDefault().Profiles;
+        foreach (var p in Profiles)
+        {
+            p.Name = string.IsNullOrWhiteSpace(p.Name) ? "Profil" : p.Name.Trim()[..Math.Min(p.Name.Trim().Length, 40)];
+            p.H = ((p.H % 360) + 360) % 360; p.H2 = ((p.H2 % 360) + 360) % 360;
+            p.S = Math.Clamp(p.S, 0, 100); p.S2 = Math.Clamp(p.S2, 0, 100); p.B = Math.Clamp(p.B, 0, 100);
+            p.Speed = Math.Clamp(p.Speed, 1, 100);
+            p.PlayerLed = Math.Clamp(p.PlayerLed, -1, 5);
+            if (string.IsNullOrEmpty(p.Id)) p.Id = Guid.NewGuid().ToString("N")[..8];
+        }
+        if (Profiles.All(p => p.Id != ActiveProfile)) ActiveProfile = Profiles[0].Id;
+        if (Background is not ("black" or "image" or "wallpaper")) Background = "black";
+        if (UiTheme is not ("system" or "dark" or "light")) UiTheme = "system";
+        if (PreviewModel is not ("ds4" or "dualsense")) PreviewModel = "ds4";
+        foreach (var k in ModelOverrides.Where(m => m.Value is not ("ds4" or "dualsense")).Select(m => m.Key).ToList())
+            ModelOverrides.Remove(k);
+        BackgroundDim = Math.Clamp(BackgroundDim, 0, 90);
+        foreach (var k in Assignments.Where(a => Profiles.All(p => p.Id != a.Value)).Select(a => a.Key).ToList())
+            Assignments.Remove(k);
+    }
+}
+
+public sealed class SettingsStore
+{
+    public static readonly JsonSerializerOptions Json = new()
+    {
+        PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
+        IncludeFields = true,
+        WriteIndented = true,
+        DefaultIgnoreCondition = JsonIgnoreCondition.Never,
+    };
+
+    public static string Folder { get; } = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "Driftless");
+    static string FilePath => Path.Combine(Folder, "settings.json");
+
+    readonly object _lock = new();
+    AppSettings _current;
+
+    public event Action? Changed;
+
+    public SettingsStore()
+    {
+        _current = Load();
+    }
+
+    public AppSettings Current { get { lock (_lock) return _current; } }
+
+    static AppSettings Load()
+    {
+        try
+        {
+            if (File.Exists(FilePath))
+            {
+                var s = JsonSerializer.Deserialize<AppSettings>(File.ReadAllText(FilePath), Json);
+                if (s != null) { s.Normalize(); return s; }
+            }
+        }
+        catch { /* fichier abîmé : on repart des valeurs par défaut */ }
+        return AppSettings.CreateDefault();
+    }
+
+    public void Replace(AppSettings next)
+    {
+        next.Normalize();
+        lock (_lock) _current = next;
+        Save();
+        Changed?.Invoke();
+    }
+
+    public void Update(Action<AppSettings> change)
+    {
+        lock (_lock)
+        {
+            change(_current);
+            _current.Normalize();
+        }
+        Save();
+        Changed?.Invoke();
+    }
+
+    System.Threading.Timer? _saveTimer;
+
+    /// <summary>Écriture différée : les curseurs envoient beaucoup de changements à la suite.</summary>
+    void Save()
+    {
+        _saveTimer?.Dispose();
+        _saveTimer = new System.Threading.Timer(_ => SaveNow(), null, 400, Timeout.Infinite);
+    }
+
+    public void SaveNow()
+    {
+        try
+        {
+            Directory.CreateDirectory(Folder);
+            string json;
+            lock (_lock) json = JsonSerializer.Serialize(_current, Json);
+            var tmp = FilePath + ".tmp";
+            File.WriteAllText(tmp, json);
+            File.Move(tmp, FilePath, true);
+        }
+        catch { /* pas bloquant */ }
+    }
+}
