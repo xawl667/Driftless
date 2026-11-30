@@ -18,6 +18,33 @@ public sealed class Profile
     public int Speed { get; set; } = 40;
     /// <summary>LED joueur DualSense : -1 auto (selon l'ordre de connexion), 0 éteint, 1-4 joueur, 5 toutes.</summary>
     public int PlayerLed { get; set; } = -1;
+
+    // ---------- phase 2 : remap, sticks, gâchettes, jeux ----------
+    /// <summary>Commande physique -> cible ("pad:cross", "key:65", "mouse:left", "none"). Absente = identique.</summary>
+    public Dictionary<string, string> Mapping { get; set; } = [];
+    public StickSettings LeftStick { get; set; } = new();
+    public StickSettings RightStick { get; set; } = new();
+    public bool SwapSticks { get; set; }
+    public TriggerSettings L2Trigger { get; set; } = new();
+    public TriggerSettings R2Trigger { get; set; } = new();
+    /// <summary>Exécutables (ex. "eldenring.exe") qui activent ce profil quand ils sont au premier plan.</summary>
+    public List<string> Games { get; set; } = [];
+
+    public void NormalizeInput()
+    {
+        Mapping ??= [];
+        foreach (var k in Mapping.Where(m => !Mapper.Sources.Contains(m.Key) || !Mapper.IsValidTarget(m.Value) || m.Value == "pad:" + m.Key)
+                                 .Select(m => m.Key).ToList())
+            Mapping.Remove(k);
+        (LeftStick ??= new()).Normalize();
+        (RightStick ??= new()).Normalize();
+        (L2Trigger ??= new()).Normalize();
+        (R2Trigger ??= new()).Normalize();
+        Games = (Games ?? [])
+            .Select(g => Path.GetFileName(g.Trim()).ToLowerInvariant())
+            .Where(g => g.Length is > 4 and < 100 && g.EndsWith(".exe"))
+            .Distinct().ToList();
+    }
 }
 
 public sealed class AppSettings
@@ -46,10 +73,28 @@ public sealed class AppSettings
     public int BackgroundVersion { get; set; }
     public bool TrayHintShown { get; set; }
 
+    // ---------- phase 2 : manette virtuelle ----------
+    /// <summary>Remap actif : une manette virtuelle (ViGEmBus) reçoit les commandes traitées.</summary>
+    public bool VirtualPad { get; set; }
+    /// <summary>xbox360 (compatible avec presque tous les jeux PC) | ds4</summary>
+    public string VirtualType { get; set; } = "xbox360";
+    /// <summary>Cache la vraie manette aux jeux (HidHide) pour éviter les doubles commandes.</summary>
+    public bool HideController { get; set; }
+    /// <summary>Instances cachées par Driftless (pour pouvoir les rendre visibles ensuite, sans toucher au reste).</summary>
+    public List<string> HiddenByDriftless { get; set; } = [];
+    /// <summary>État du masquage HidHide avant que Driftless l'active (restauré à la désactivation).</summary>
+    public bool? CloakBefore { get; set; }
+
     public Profile Active => Profiles.FirstOrDefault(p => p.Id == ActiveProfile) ?? Profiles[0];
 
-    public Profile ProfileFor(string padKey) =>
-        Assignments.TryGetValue(padKey, out var id) && Profiles.FirstOrDefault(p => p.Id == id) is { } p ? p : Active;
+    /// <summary>Profil d'un jeu au premier plan, sinon profil attribué à la manette, sinon profil actif.</summary>
+    public Profile ProfileFor(string padKey, string? game = null)
+    {
+        if (game != null && Profiles.FirstOrDefault(p => p.Games.Contains(game)) is { } byGame) return byGame;
+        return Assignments.TryGetValue(padKey, out var id) && Profiles.FirstOrDefault(p => p.Id == id) is { } p ? p : Active;
+    }
+
+    public Profile? ProfileForGame(string? game) => game == null ? null : Profiles.FirstOrDefault(p => p.Games.Contains(game));
 
     public static AppSettings CreateDefault()
     {
@@ -79,7 +124,13 @@ public sealed class AppSettings
             p.Speed = Math.Clamp(p.Speed, 1, 100);
             p.PlayerLed = Math.Clamp(p.PlayerLed, -1, 5);
             if (string.IsNullOrEmpty(p.Id)) p.Id = Guid.NewGuid().ToString("N")[..8];
+            p.NormalizeInput();
         }
+        if (VirtualType is not ("xbox360" or "ds4")) VirtualType = "xbox360";
+        HiddenByDriftless = (HiddenByDriftless ?? []).Where(h => !string.IsNullOrWhiteSpace(h)).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+        // un même jeu ne peut appartenir qu'à un profil
+        var seen = new HashSet<string>();
+        foreach (var p in Profiles) p.Games = p.Games.Where(seen.Add).ToList();
         if (Profiles.All(p => p.Id != ActiveProfile)) ActiveProfile = Profiles[0].Id;
         if (Background is not ("black" or "image" or "wallpaper")) Background = "black";
         if (UiTheme is not ("system" or "dark" or "light")) UiTheme = "system";

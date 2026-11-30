@@ -15,6 +15,9 @@ public sealed class LightingEngine : IDisposable
     readonly Dictionary<string, LightChannel> _channels = [];
     LightChannel Channel(string key) => _channels.TryGetValue(key, out var c) ? c : _channels[key] = new LightChannel();
 
+    /// <summary>Jeu au premier plan associé à un profil (fourni par le moteur de remap).</summary>
+    public Func<string?>? Game { get; set; }
+
     /// <summary>Couleur du profil actif, même sans manette (pour l'aperçu dans l'interface).</summary>
     public Rgb Preview { get; private set; }
 
@@ -37,7 +40,7 @@ public sealed class LightingEngine : IDisposable
                 foreach (var pad in _pads.Pads)
                 {
                     var input = pad.Snapshot();
-                    var profile = s.ProfileFor(pad.Key);
+                    var profile = s.ProfileFor(pad.Key, Game?.Invoke());
                     var color = Channel(pad.Id).Next(profile, t, input.Battery, input.Charging);
 
                     // alerte batterie faible : clignote en rouge

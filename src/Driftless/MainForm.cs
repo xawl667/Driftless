@@ -32,11 +32,16 @@ public sealed class MainForm : Form
         _stateTimer.Tick += (_, _) => PushState();
         _app.Pads.Changed += () => BeginInvokeSafe(PushState);
         Microsoft.Win32.SystemEvents.UserPreferenceChanged += OnUserPreferenceChanged;
+        _app.Remap.Notify += OnRemapNotify;
     }
+
+    void OnRemapNotify(string type, object payload) =>
+        BeginInvokeSafe(() => Post(new { type, payload }));
 
     protected override void Dispose(bool disposing)
     {
         Microsoft.Win32.SystemEvents.UserPreferenceChanged -= OnUserPreferenceChanged;
+        _app.Remap.Notify -= OnRemapNotify;
         base.Dispose(disposing);
     }
 
@@ -185,13 +190,31 @@ public sealed class MainForm : Form
                 var next = msg!["settings"].Deserialize<AppSettings>(SettingsStore.Json);
                 if (next == null) return;
                 bool autostartChanged = next.StartWithWindows != _app.Settings.Current.StartWithWindows;
-                next.TrayHintShown = _app.Settings.Current.TrayHintShown;
+                var current = _app.Settings.Current;
+                next.TrayHintShown = current.TrayHintShown;
+                // tenu à jour par le cœur uniquement : l'interface ne doit jamais l'écraser
+                next.HiddenByDriftless = current.HiddenByDriftless.ToList();
+                next.CloakBefore = current.CloakBefore;
                 _app.Settings.Replace(next);
                 if (autostartChanged) Autostart.Apply(next.StartWithWindows);
                 break;
 
             case "setBackground":
                 SaveBackground((string?)msg!["dataUrl"]);
+                break;
+
+            case "calibrate":
+                var stick = (string?)msg!["stick"] ?? "";
+                if (!_app.Remap.StartCalibration(stick))
+                    Post(new { type = "calibrated", payload = new { ok = false, stick, reason = "Branche une manette d'abord." } });
+                break;
+
+            case "listApps":
+                Post(new { type = "apps", apps = GameWatcher.RunningApps().Select(a => new { exe = a.Exe, title = a.Title }) });
+                break;
+
+            case "refreshHidHide":
+                Task.Run(() => _app.Remap.SyncHiding());
                 break;
 
             case "theme":
@@ -247,13 +270,35 @@ public sealed class MainForm : Form
                 kind = p.Kind,
                 model = settings.ModelOverrides.TryGetValue(p.Key, out var m) ? m : p.Kind,
                 connection = p.Connection,
+                output = p.LastOutput,
                 slot = p.Slot,
-                profile = settings.ProfileFor(p.Key).Id,
+                profile = settings.ProfileFor(p.Key, _app.Remap.CurrentGame).Id,
                 color = p.DisplayColor.ToArray(),
                 input,
             };
         });
-        Post(new { type = "state", preview = _app.Lighting.Preview.ToArray(), pads });
+        var remap = _app.Remap;
+        var hide = remap.HideState;
+        var game = remap.CurrentGame;
+        var cmp = StringComparer.OrdinalIgnoreCase;
+        var virt = new
+        {
+            status = settings.VirtualPad ? remap.Virtual.Status : "off",
+            error = remap.Virtual.Error,
+            count = remap.Virtual.Count,
+            hidhide = new
+            {
+                installed = HidHide.Installed,
+                busy = remap.HideBusy,
+                cloaked = hide?.Cloaked ?? false,
+                hidden = settings.HiddenByDriftless.Count,
+                // appareils cachés par d'autres logiciels : activer le masquage les cache aussi
+                others = hide?.Devices.Count(d => !settings.HiddenByDriftless.Contains(d, cmp)) ?? 0,
+            },
+            game,
+            gameProfile = game != null ? settings.ProfileForGame(game)?.Id : null,
+        };
+        Post(new { type = "state", preview = _app.Lighting.Preview.ToArray(), pads, virt });
     }
 
     void Post(object message)

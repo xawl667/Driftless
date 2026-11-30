@@ -58,16 +58,21 @@
 
   <!-- panneau principal -->
   <aside class="panel glass" id="panel">
+    <div class="profile-bar">
+      <div class="eyebrow">Profil <span class="profile-actions"><button id="renameProfile" title="Renommer">Renommer</button><button id="deleteProfile" title="Supprimer">Supprimer</button></span></div>
+      <div class="profiles" id="profiles"></div>
+      <div class="games" id="games"></div>
+      <div class="game-active" id="gameActive" hidden></div>
+    </div>
+
     <nav class="tabs" id="tabs">
       <button data-tab="light" class="active">Lumière</button>
+      <button data-tab="keys">Touches</button>
+      <button data-tab="sticks">Sticks</button>
       <button data-tab="settings">Réglages</button>
     </nav>
 
     <div class="tab" data-tab="light">
-      <div class="section">
-        <div class="eyebrow">Profil <span class="profile-actions"><button id="renameProfile" title="Renommer">Renommer</button><button id="deleteProfile" title="Supprimer">Supprimer</button></span></div>
-        <div class="profiles" id="profiles"></div>
-      </div>
 
       <div class="preview">
         <div class="preview-swatch" id="previewSwatch"></div>
@@ -121,6 +126,40 @@
       </div>
     </div>
 
+    <div class="tab" data-tab="keys" hidden>
+      <div class="section card">
+        <label class="toggle"><input type="checkbox" id="virtualPad"><i></i><span>Activer le remap<small>Les jeux utilisent une manette virtuelle qui reçoit tes réglages</small></span></label>
+        <div class="status-line" id="vStatus"></div>
+        <div class="sub-section">
+          <div class="eyebrow">Manette vue par les jeux</div>
+          <div class="segmented" id="virtualType">
+            <button data-vt="xbox360">Xbox 360</button>
+            <button data-vt="ds4">DualShock 4</button>
+          </div>
+          <div class="effect-hint">Xbox 360 : reconnue par presque tous les jeux PC. DualShock 4 : garde les icônes PlayStation dans les jeux compatibles.</div>
+        </div>
+        <label class="toggle"><input type="checkbox" id="hideController"><i></i><span>Cacher la vraie manette aux jeux<small>Évite que les jeux voient deux manettes (pilote HidHide). Windows peut demander une autorisation.</small></span></label>
+        <div class="status-line" id="hideStatus"></div>
+      </div>
+
+      <div class="section">
+        <div class="eyebrow">Touches <span class="profile-actions"><button id="resetMapping">Tout réinitialiser</button></span></div>
+        <div class="map-list" id="mapList"></div>
+        <div class="effect-hint">Les touches clavier et souris ne passent pas dans un jeu lancé en administrateur si Driftless ne l'est pas.</div>
+      </div>
+    </div>
+
+    <div class="tab" data-tab="sticks" hidden>
+      <div id="stickPanels"></div>
+      <div class="section">
+        <label class="toggle"><input type="checkbox" id="swapSticks"><i></i><span>Inverser les sticks<small>Le stick gauche devient le droit et inversement</small></span></label>
+      </div>
+      <div class="section">
+        <div class="eyebrow">Gâchettes</div>
+        <div id="triggerPanels"></div>
+      </div>
+    </div>
+
     <div class="tab" data-tab="settings" hidden>
       <div class="section">
         <div class="eyebrow">Thème de l'interface</div>
@@ -156,15 +195,15 @@
       <div class="section roadmap">
         <div class="eyebrow">Bientôt dans Driftless</div>
         <ul>
-          <li>Remap de toutes les touches</li>
-          <li>Zones mortes et correction du stick drift</li>
           <li>Scripts Lua</li>
+          <li>Synchro musique et mode ambilight</li>
+          <li>Raccourcis globaux et mises à jour automatiques</li>
         </ul>
       </div>
       <div class="footer-actions">
         <button class="btn-ghost danger" id="quit">Quitter Driftless</button>
       </div>
-      <div class="version">Driftless 0.1 · phase 1<br>Visuels des manettes : Gamepad Asset Pack par AL2009man (MIT)<br>Icônes Lucide (ISC)</div>
+      <div class="version">Driftless 0.2 · phase 2<br>Visuels des manettes : Gamepad Asset Pack par AL2009man (MIT)<br>Icônes Lucide (ISC)</div>
     </div>
   </aside>
 
@@ -176,6 +215,20 @@
       <div class="dialog-actions">
         <button value="cancel" class="btn-ghost">Annuler</button>
         <button value="ok" class="btn-primary" id="dialogOk">OK</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="appsDialog" class="glass">
+    <form method="dialog">
+      <div class="eyebrow">Associer un jeu à ce profil</div>
+      <div class="effect-hint">Lance ton jeu, puis choisis-le ici. Le profil s'activera tout seul quand le jeu est au premier plan.</div>
+      <div class="app-list" id="appList"></div>
+      <div class="eyebrow" style="margin-top:12px">Ou tape le nom du fichier</div>
+      <input id="appInput" placeholder="exemple : eldenring.exe" autocomplete="off" spellcheck="false">
+      <div class="dialog-actions">
+        <button value="cancel" class="btn-ghost">Annuler</button>
+        <button value="ok" class="btn-primary">Ajouter</button>
       </div>
     </form>
   </dialog>

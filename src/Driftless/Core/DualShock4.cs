@@ -42,18 +42,20 @@ public sealed class DualShock4(HidDevice device) : Controller(device)
         }
     }
 
-    protected override byte[] BuildOutput(Rgb c, byte playerLeds)
+    protected override byte[] BuildOutput(Rgb c, byte playerLeds, byte large, byte small)
     {
         if (Bluetooth)
         {
             var r = new byte[78];
-            r[0] = 0x11; r[1] = 0xC0; r[3] = 0x07;
+            r[0] = 0x11; r[1] = 0xC0; r[3] = 0x07;   // vibrations + lightbar + clignotement
+            r[6] = small; r[7] = large;
             r[8] = c.R; r[9] = c.G; r[10] = c.B;
             WriteBtCrc(r, 74);
             return r;
         }
         var u = new byte[32];
         u[0] = 0x05; u[1] = 0x07; u[2] = 0x04;
+        u[4] = small; u[5] = large;
         u[6] = c.R; u[7] = c.G; u[8] = c.B;
         return u;
     }

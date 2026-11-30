@@ -47,6 +47,14 @@ public sealed class ControllerManager : IDisposable
             {
                 present.Add(d.DevicePath);
                 if (_pads.ContainsKey(d.DevicePath) || _failed.Contains(d.DevicePath)) continue;
+                if (!Ds4Pids.Contains(d.ProductID) && !DualSensePids.Contains(d.ProductID)) continue;
+
+                // nos propres manettes virtuelles (DS4 ViGEm) ne sont jamais prises pour de vraies manettes
+                if (DeviceTree.IsVirtual(d.DevicePath))
+                {
+                    _failed.Add(d.DevicePath);
+                    continue;
+                }
 
                 Controller? pad = Ds4Pids.Contains(d.ProductID) ? new DualShock4(d)
                     : DualSensePids.Contains(d.ProductID) ? new DualSense(d)

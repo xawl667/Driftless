@@ -72,10 +72,13 @@ public sealed class DualSense(HidDevice device) : Controller(device)
         s.Battery = chg == 2 ? 100 : Math.Min(100, lvl * 10 + 5);
     }
 
-    protected override byte[] BuildOutput(Rgb c, byte playerLeds)
+    protected override byte[] BuildOutput(Rgb c, byte playerLeds, byte large, byte small)
     {
         var (r, o) = NewReport();
+        r[o] = 0x01 | 0x02;                     // vibrations « compatibles » (émulation des moteurs classiques)
         r[o + 1] = 0x04 | 0x10;                 // lightbar + LED joueur
+        r[o + 2] = small;                       // moteur droit (faible)
+        r[o + 3] = large;                       // moteur gauche (fort)
         r[o + 43] = (byte)(playerLeds | 0x20);  // 0x20 = changement instantané
         r[o + 44] = c.R; r[o + 45] = c.G; r[o + 46] = c.B;
         Finish(r);

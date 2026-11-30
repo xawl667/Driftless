@@ -21,16 +21,25 @@ public abstract class Controller : IDisposable
     public Rgb Color { get; private set; }
     /// <summary>Couleur du profil avant équilibrage (pour l'affichage 3D).</summary>
     public Rgb DisplayColor { get; set; }
+    /// <summary>Dernier état envoyé aux jeux (après remap et zones mortes), pour l'affichage.</summary>
+    public OutputState? LastOutput { get; set; }
+    /// <summary>Identifiant d'instance Windows (ex. HID\VID_054C&amp;PID_09CC\...) utilisé par HidHide.</summary>
+    public string? InstanceId => _instanceId ??= HidHide.InstanceIdFromPath(Id);
+    string? _instanceId;
 
     readonly InputState _input = new();
     readonly object _writeLock = new();
     volatile bool _closed;
-    Rgb _lastColor;
-    byte _lastLeds = 0xFF;
+    // état de sortie voulu (lumière + vibrations) et dernier état réellement écrit
+    Rgb _color, _lastColor;
+    byte _leds, _lastLeds = 0xFF;
+    byte _rumbleLarge, _rumbleSmall, _lastLarge, _lastSmall;
     long _lastWriteTicks;
     SafeFileHandle? _controlHandle;
 
     public event Action<Controller>? Disconnected;
+    /// <summary>Nouvel état d'entrée (sur le fil de lecture, à chaque rapport de la manette).</summary>
+    public event Action<Controller, InputState>? InputReceived;
 
     protected Controller(HidDevice device)
     {
@@ -79,7 +88,9 @@ public abstract class Controller : IDisposable
             {
                 int n = Stream!.Read(buf, 0, buf.Length);
                 if (n <= 0) continue;
-                lock (_input) Parse(buf, n, _input);
+                InputState snapshot;
+                lock (_input) { Parse(buf, n, _input); snapshot = _input.Clone(); }
+                try { InputReceived?.Invoke(this, snapshot); } catch { /* un abonné en erreur ne coupe pas la lecture */ }
             }
         }
         catch { }
@@ -91,21 +102,39 @@ public abstract class Controller : IDisposable
     }
 
     protected abstract void Parse(byte[] b, int n, InputState s);
-    protected abstract byte[] BuildOutput(Rgb color, byte playerLeds);
+    /// <param name="large">Moteur fort (gauche), 0-255.</param>
+    /// <param name="small">Moteur faible (droite), 0-255.</param>
+    protected abstract byte[] BuildOutput(Rgb color, byte playerLeds, byte large, byte small);
 
-    /// <summary>Applique la couleur (et les LED joueur sur DualSense). Ne renvoie rien si rien n'a changé, sauf rafraîchissement périodique.</summary>
+    /// <summary>Couleur (et LED joueur sur DualSense).</summary>
     public void SetLight(Rgb color, byte playerLeds)
     {
+        lock (_writeLock) { _color = color; _leds = playerLeds; }
+        Flush();
+    }
+
+    /// <summary>Vibrations demandées par un jeu via la manette virtuelle.</summary>
+    public void SetRumble(byte large, byte small)
+    {
+        lock (_writeLock) { _rumbleLarge = large; _rumbleSmall = small; }
+        Flush();
+    }
+
+    /// <summary>Écrit l'état de sortie s'il a changé (ou toutes les 2 s pour reprendre la main si un autre logiciel l'a modifié).</summary>
+    void Flush()
+    {
         if (_closed || Stream == null) return;
-        long now = Environment.TickCount64;
-        if (color == _lastColor && playerLeds == _lastLeds && now - _lastWriteTicks < 2000) return;
         lock (_writeLock)
         {
-            var report = BuildOutput(color, playerLeds);
+            long now = Environment.TickCount64;
+            bool same = _color == _lastColor && _leds == _lastLeds && _rumbleLarge == _lastLarge && _rumbleSmall == _lastSmall;
+            if (same && now - _lastWriteTicks < 2000) return;
+            var report = BuildOutput(_color, _leds, _rumbleLarge, _rumbleSmall);
             if (Write(report))
             {
-                _lastColor = color; _lastLeds = playerLeds; _lastWriteTicks = now;
-                Color = color;
+                _lastColor = _color; _lastLeds = _leds; _lastLarge = _rumbleLarge; _lastSmall = _rumbleSmall;
+                _lastWriteTicks = now;
+                Color = _color;
             }
         }
     }

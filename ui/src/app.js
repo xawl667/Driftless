@@ -1,5 +1,6 @@
 import { createPadView } from './pad2d.js';
 import { send, onMessage } from './bridge.js';
+import { initRemap } from './remap.js';
 import iconUsb from 'lucide-static/icons/usb.svg';
 import iconBluetooth from 'lucide-static/icons/bluetooth.svg';
 import iconWifi from 'lucide-static/icons/wifi.svg';
@@ -98,6 +99,7 @@ function onState(msg) {
   document.documentElement.style.setProperty('--c', css(full));
   renderPads();
   renderHome();
+  remap.onState(msg);
 }
 
 // ---------- accueil : la manette ----------
@@ -249,7 +251,8 @@ $('dialogInput').addEventListener('keydown', e => { if (e.key === 'Enter') { e.p
 async function addProfile() {
   const name = await ask('Nouveau profil', `Profil ${settings.profiles.length + 1}`);
   if (!name) return;
-  const p = { ...active(), id: Math.random().toString(36).slice(2, 10), name };
+  // copie complète : le nouveau profil ne doit pas partager le remap ou les sticks du profil d'origine
+  const p = { ...structuredClone(active()), id: Math.random().toString(36).slice(2, 10), name, games: [] };
   settings.profiles.push(p);
   settings.activeProfile = p.id;
   commit();
@@ -378,10 +381,14 @@ function renderControls() {
   $('color2Row').hidden = !(p.effect === 'police' || p.effect === 'gradient');
 
   for (const id of TOGGLES) $(id).checked = !!settings[id];
+  remap.render();
   applyTheme();
   renderBackground();
   panel.scrollTop = scroll;
 }
+
+// ---------- phase 2 : remap, sticks, jeux ----------
+const remap = initRemap({ $, getSettings: () => settings, active, commit, editProfile, send, onMessage, escapeHtml });
 
 setTimeout(() => $('hint').classList.add('hide'), 10000);
 send({ type: 'ready' });

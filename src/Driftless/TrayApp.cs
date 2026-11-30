@@ -9,6 +9,8 @@ public sealed class TrayApp : ApplicationContext
     readonly SettingsStore _settings = new();
     readonly ControllerManager _pads = new();
     readonly LightingEngine _lighting;
+    readonly GameWatcher _games = new();
+    readonly RemapEngine _remap;
     readonly NotifyIcon _tray;
     readonly SynchronizationContext _ui;
     MainForm? _window;
@@ -23,6 +25,8 @@ public sealed class TrayApp : ApplicationContext
 
         _pads.Start();
         _lighting = new LightingEngine(_pads, _settings);
+        _remap = new RemapEngine(_pads, _settings, _games);
+        _lighting.Game = () => _remap.CurrentGame;
 
         _tray = new NotifyIcon { Icon = AppIcon, Text = "Driftless", Visible = true };
         _tray.DoubleClick += (_, _) => ShowWindow();
@@ -43,6 +47,8 @@ public sealed class TrayApp : ApplicationContext
     public SettingsStore Settings => _settings;
     public ControllerManager Pads => _pads;
     public LightingEngine Lighting => _lighting;
+    public RemapEngine Remap => _remap;
+    public GameWatcher Games => _games;
 
     void ShowWindow()
     {
@@ -86,6 +92,10 @@ public sealed class TrayApp : ApplicationContext
         }
         menu.Items.Add(new ToolStripSeparator());
 
+        var remap = new ToolStripMenuItem("Remap (manette virtuelle)") { Checked = s.VirtualPad };
+        remap.Click += (_, _) => _settings.Update(x => x.VirtualPad = !x.VirtualPad);
+        menu.Items.Add(remap);
+
         var autostart = new ToolStripMenuItem("Lancer avec Windows") { Checked = s.StartWithWindows };
         autostart.Click += (_, _) => SetStartWithWindows(!_settings.Current.StartWithWindows);
         menu.Items.Add(autostart);
@@ -108,8 +118,23 @@ public sealed class TrayApp : ApplicationContext
 
     public void Quit()
     {
+        if (_quitting) return;
         _quitting = true;
+
+        // la manette virtuelle disparaît avec Driftless : si la vraie est cachée, les jeux ne verraient plus rien
+        if (_settings.Current.HiddenByDriftless.Count > 0)
+        {
+            var answer = MessageBox.Show(
+                "Driftless va se fermer et la manette virtuelle avec lui.\n\n" +
+                "Ta vraie manette est cachée aux jeux (HidHide). La rendre visible maintenant ?\n" +
+                "Elle sera de nouveau cachée au prochain lancement de Driftless.",
+                "Driftless", MessageBoxButtons.YesNo, MessageBoxIcon.Question, MessageBoxDefaultButton.Button1);
+            if (answer == DialogResult.Yes) _remap.SyncHiding(forceUnhide: true);
+        }
+
         _settings.SaveNow();
+        _remap.Dispose();
+        _games.Dispose();
         _lighting.Dispose();
         _pads.Dispose();
         _tray.Visible = false;
