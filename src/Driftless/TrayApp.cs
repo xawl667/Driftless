@@ -13,6 +13,7 @@ public sealed class TrayApp : ApplicationContext
     readonly RemapEngine _remap;
     readonly NotifyIcon _tray;
     readonly SynchronizationContext _ui;
+    readonly HotkeyManager _hotkeys;
     MainForm? _window;
     bool _quitting;
 
@@ -29,6 +30,12 @@ public sealed class TrayApp : ApplicationContext
         _lighting.Game = () => _remap.CurrentGame;
 
         _tray = new NotifyIcon { Icon = AppIcon, Text = "Driftless", Visible = true };
+
+        // raccourcis clavier globaux : activer / couper une action même en plein jeu
+        _hotkeys = new HotkeyManager();
+        _hotkeys.Pressed += ToggleAction;
+        _hotkeys.Apply(_settings.Current.Hotkeys);
+        _settings.Changed += () => _ui.Post(_ => _hotkeys.Apply(_settings.Current.Hotkeys), null);
         _tray.DoubleClick += (_, _) => ShowWindow();
         _tray.ContextMenuStrip = new ContextMenuStrip();
         _tray.ContextMenuStrip.Opening += (_, _) => BuildMenu();
@@ -48,6 +55,25 @@ public sealed class TrayApp : ApplicationContext
     public ControllerManager Pads => _pads;
     public LightingEngine Lighting => _lighting;
     public RemapEngine Remap => _remap;
+    public HotkeyManager Hotkeys => _hotkeys;
+
+    /// <summary>Raccourci pressé : bascule l'action dans le profil réellement utilisé (jeu, manette ou profil actif).</summary>
+    void ToggleAction(string action)
+    {
+        var s = _settings.Current;
+        var pad = _pads.Pads.FirstOrDefault();
+        var profileId = (pad != null ? s.ProfileFor(pad.Key, _remap.CurrentGame) : s.Active).Id;
+        bool on = false;
+        _settings.Update(st =>
+        {
+            var p = st.Profiles.First(x => x.Id == profileId);
+            if (action == "antiAfk") on = p.AntiAfk.Enabled = !p.AntiAfk.Enabled;
+            else if (action == "turbo") on = p.Turbo.Enabled = !p.Turbo.Enabled;
+            if (on) st.VirtualPad = true; // sans remap, l'action n'atteindrait pas le jeu
+        });
+        var name = action == "antiAfk" ? "Anti-inactivité" : "Auto-clic";
+        _tray.ShowBalloonTip(1500, "Driftless", $"{name} {(on ? "activé" : "désactivé")}", ToolTipIcon.None);
+    }
     public GameWatcher Games => _games;
 
     void ShowWindow()
@@ -133,6 +159,7 @@ public sealed class TrayApp : ApplicationContext
         }
 
         _settings.SaveNow();
+        _hotkeys.Dispose();
         _remap.Dispose();
         _games.Dispose();
         _lighting.Dispose();

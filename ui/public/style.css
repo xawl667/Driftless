@@ -339,3 +339,81 @@ dialog input:focus { border-color: var(--active); }
 .app-item:hover, .app-item.active { border-color: var(--active); }
 
 #stickPanels { display: flex; flex-direction: column; gap: 26px; }
+
+/* ---------- phase 3 : scripts ---------- */
+.tabs { gap: 12px; }
+.tabs button { letter-spacing: 0.5px; }
+.status-line.flush { padding-left: 0; margin-top: 8px; }
+.script-list { display: flex; flex-direction: column; gap: 10px; }
+.script-card { background: var(--panel-2); border: 1px solid var(--line); border-radius: var(--radius-s); padding: 12px; display: flex; flex-direction: column; gap: 10px; }
+.script-card.on { border-color: var(--line-2); }
+.script-head .toggle span { font-size: 13px; }
+.badge { font-style: normal; font-size: 10px; font-weight: 700; letter-spacing: 0.6px; text-transform: uppercase; color: var(--muted);
+  border: 1px solid var(--line-2); border-radius: 4px; padding: 1px 5px; margin-left: 6px; vertical-align: 1px; }
+.script-error, .script-runtime { font-size: 12px; padding: 6px 9px; border-radius: var(--radius-s); background: var(--panel-3); color: var(--muted); margin-left: 42px; }
+.script-error, .script-runtime.err { color: #f87171; white-space: pre-wrap; }
+.script-runtime.ok { color: #34d399; }
+.script-settings { display: flex; flex-direction: column; gap: 12px; margin-left: 42px; }
+.script-settings .setting { display: block; }
+.script-settings select { appearance: none; width: 100%; background: var(--panel); color: var(--text); border: 1px solid var(--line-2);
+  border-radius: var(--radius-s); padding: 6px 9px; font: inherit; font-size: 12px; outline: none; cursor: pointer; }
+.script-settings select option { background: var(--panel-2); color: var(--text); }
+.toggle.small { font-size: 12px; font-weight: 500; }
+.script-log { margin-left: 42px; font: 11px/1.5 "Cascadia Mono", Consolas, monospace; color: var(--muted); background: var(--panel); border: 1px solid var(--line);
+  border-radius: var(--radius-s); padding: 7px 9px; white-space: pre-wrap; max-height: 96px; overflow-y: auto; user-select: text; }
+.script-actions { display: flex; gap: 12px; margin-left: 38px; }
+.link-btn.danger:hover { color: #f87171; }
+.script-footer { display: flex; flex-direction: column; gap: 6px; }
+
+dialog.editor { width: min(900px, 90vw); height: min(680px, 86vh); padding: 14px; display: none; flex-direction: column; gap: 10px; }
+dialog.editor[open] { display: flex; }
+.editor-head { display: flex; justify-content: space-between; align-items: center; }
+.editor-head .dialog-actions { margin: 0; }
+#editorSource { flex: 1; resize: none; width: 100%; background: var(--panel); color: var(--text); border: 1px solid var(--line-2); border-radius: var(--radius-s);
+  padding: 12px; font: 12.5px/1.55 "Cascadia Mono", Consolas, monospace; outline: none; tab-size: 2; user-select: text; }
+#editorSource:focus { border-color: var(--active); }
+.editor-msg { font-size: 12px; padding: 7px 9px; border-radius: var(--radius-s); background: var(--panel-3); white-space: pre-wrap; }
+.editor-msg.ok { color: #34d399; }
+.editor-msg.err { color: #f87171; }
+
+/* ---------- ce que reçoit le jeu (scripts) ---------- */
+.pad-svg .btn.auto { filter: var(--auto-filter); }
+.pad-svg .btn.cut { opacity: 0.4; }
+.pad-svg .stick-out-dot { fill: #ff9a2e; stroke: #0b0d12; stroke-width: 2px; vector-effect: non-scaling-stroke; }
+.output-legend { position: fixed; left: calc((100% - 380px) / 2); transform: translateX(-50%); top: 22px; z-index: 3;
+  display: flex; align-items: center; gap: 8px; font-size: 12px; color: #e8c9a6; background: rgba(0,0,0,0.55); padding: 5px 12px; border-radius: 20px; }
+.output-legend i { width: 9px; height: 9px; border-radius: 50%; background: #ff9a2e; }
+
+/* ---------- actions natives ---------- */
+.checks { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.checks li { display: grid; grid-template-columns: 16px 1fr auto; gap: 8px; align-items: start; font-size: 12px; color: var(--muted); line-height: 1.4; }
+.checks li i { width: 16px; height: 16px; border-radius: 50%; margin-top: 0; display: grid; place-items: center; font-style: normal; font-size: 11px; font-weight: 700; color: #0b0d12; }
+.checks li.ok i { background: #34d399; } .checks li.ok i::before { content: "✓"; }
+.checks li.bad i { background: #f87171; } .checks li.bad i::before { content: "!"; }
+.checks li.warn i { background: #f59e0b; } .checks li.warn i::before { content: "!"; }
+.checks li.ok span { color: var(--text); }
+.checks .link-btn { padding: 0 2px; white-space: nowrap; color: var(--active); }
+.action-card .action-settings { display: none; flex-direction: column; gap: 12px; margin-left: 42px; }
+.action-card.on .action-settings { display: flex; }
+.action-card select { appearance: none; width: 100%; background: var(--panel); color: var(--text); border: 1px solid var(--line-2);
+  border-radius: var(--radius-s); padding: 6px 9px; font: inherit; font-size: 12px; outline: none; cursor: pointer; }
+.action-card select option { background: var(--panel-2); color: var(--text); }
+.action-live { margin-left: 42px; font-size: 12px; padding: 7px 10px; border-radius: var(--radius-s); background: var(--panel-3); color: var(--muted); }
+.action-live.hot { color: #ff9a2e; font-weight: 600; box-shadow: inset 2px 0 0 #ff9a2e; }
+.selftest { margin-top: 10px; display: flex; flex-direction: column; gap: 4px; font-size: 12px; }
+.st-line { color: var(--muted); line-height: 1.45; }
+.st-line.ok { color: var(--text); } .st-line.ok::first-letter { color: #34d399; }
+.st-line.bad { color: #f87171; }
+.st-result { margin-top: 6px; padding: 8px 10px; border-radius: var(--radius-s); background: var(--panel-3); font-weight: 600; }
+.st-result.ok { color: #34d399; } .st-result.bad { color: #f87171; }
+
+/* ---------- icônes PlayStation, touche à la manette, raccourcis ---------- */
+.ps-ico { width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 2.3; stroke-linejoin: round; stroke-linecap: round; vertical-align: -3px; }
+.ps-arrow { font-size: 15px; font-weight: 700; color: var(--text); }
+.map-row .map-src { display: flex; align-items: center; gap: 6px; }
+.turbo-key { display: grid; grid-template-columns: 90px 1fr; gap: 6px; }
+.turbo-key select { font-size: 14px; }
+.btn-ghost.listening, .hotkey-btn.listening { border-color: #ff9a2e; color: #ff9a2e; }
+.hotkey-btn { width: 100%; text-align: left; border-radius: var(--radius-s); padding: 8px 10px; font: 600 12.5px "Cascadia Mono", Consolas, monospace;
+  border: 1px dashed var(--line-2); background: var(--panel); color: var(--text); cursor: pointer; }
+.hotkey-btn:hover { border-color: var(--hover); }

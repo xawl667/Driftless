@@ -16,6 +16,9 @@ public sealed class RemapEngine : IDisposable
     string _lastHideKey = "";
 
     public VirtualPads Virtual { get; } = new();
+    public ActionEngine Actions { get; } = new();
+    /// <summary>Dernière erreur interne des actions, affichée dans l'interface (détails dans driftless.log).</summary>
+    public string? ActionError { get; private set; }
     /// <summary>Configuration HidHide lue en dernier (null si non installé).</summary>
     public HidHide.State? HideState { get; private set; }
     public bool HideBusy { get; private set; }
@@ -58,6 +61,7 @@ public sealed class RemapEngine : IDisposable
                 _attached.Remove(p.Id);
                 Virtual.Remove(p.Id);
                 _keys.Remove(p.Id);
+                Actions.Remove(p.Id);
             };
         }
         if (added) Task.Run(() => SyncHiding());
@@ -68,6 +72,16 @@ public sealed class RemapEngine : IDisposable
         var set = _settings.Current;
         var profile = set.ProfileFor(pad.Key, CurrentGame);
         var output = Mapper.Process(s, profile);
+        try
+        {
+            Actions.Process(pad, s, output, profile);
+            ActionError = null;
+        }
+        catch (Exception ex)
+        {
+            ActionError = ex.Message;
+            Diag.Error("actions", ex);
+        }
         pad.LastOutput = output;
         FeedCalibration(pad, s);
 

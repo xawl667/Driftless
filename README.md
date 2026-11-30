@@ -2,7 +2,7 @@
 
 Driftless est un projet que je développe pour avoir une application Windows qui permet de personnaliser ses manettes PlayStation directement depuis son PC.
 
-L'idée est de pouvoir gérer facilement la lumière de sa manette, créer différents profils et ajouter progressivement d'autres fonctionnalités comme le remapping des touches, la gestion des zones mortes et les scripts Lua.
+L'idée est de pouvoir gérer facilement la lumière de sa manette, créer différents profils et ajouter progressivement d'autres fonctionnalités comme le remapping des touches, la gestion des zones mortes et des actions automatiques (anti-inactivité, auto-clic).
 
 Le projet prend en charge les **DualShock 4** et **DualSense**, en USB comme en Bluetooth.
 
@@ -37,6 +37,31 @@ Pour cette première phase, je me suis concentré sur la personnalisation de la 
 - **Profils par jeu** : le profil s'active tout seul quand le jeu associé est au premier plan.
 - Option pour **cacher la vraie manette** aux jeux (HidHide) et éviter les doubles commandes.
 
+## Fonctionnalités de la phase 3
+
+Deux actions automatiques, intégrées directement dans Driftless (code natif, aucun langage de script) et réglables par profil dans l'onglet **Scripts** :
+
+| Action | Ce qu'elle fait |
+|---|---|
+| **Anti-inactivité** | Dès que tu ne touches plus à rien pendant quelques secondes (5 s par défaut), fait tourner un stick en continu, sans pause, pour ne pas être exclu pour inactivité. S'arrête dès que tu reprends la manette. Stick gauche, droit ou les deux ; amplitude et vitesse réglables. |
+| **Auto-clic** | Clique sur une touche à intervalle régulier (toutes les 0,25 s par défaut), tant que tu la maintiens ou en continu après un appui. La touche se choisit dans la liste ou en appuyant directement dessus sur la manette. |
+
+- Chaque action peut avoir un raccourci clavier global (ex. Ctrl + Alt + T) pour l'activer ou la couper en plein jeu, même quand Driftless est en arrière-plan.
+- Les touches sont affichées avec leurs symboles (✕ ○ □ △, flèches) plutôt qu'avec des mots.
+
+- Les actions passent par la manette virtuelle : les activer active aussi le remap.
+- Le bloc **« Prêt à fonctionner ? »** vérifie la manette, le remap, et signale si la vraie manette est encore visible
+  (dans ce cas, selon le jeu, il peut l'écouter et ignorer les actions : un clic suffit pour la cacher).
+- Sur la manette à l'écran, ce que les actions envoient au jeu apparaît en orange.
+- Le bouton **« Vérifier que ça marche »** crée une manette virtuelle temporaire et lit ce que Windows transmet
+  réellement aux jeux (XInput). Même test en ligne de commande : `Driftless.exe --selftest rapport.txt`.
+- Les erreurs éventuelles sont écrites dans `%APPDATA%\Driftless\driftless.log`.
+
+> La version précédente utilisait des scripts Lua ; ils ont été remplacés par ces actions natives, plus simples et plus fiables.
+> Les réglages des anciens scripts sont repris automatiquement.
+
+Attention : certains jeux en ligne interdisent ce genre d'automatisation. Il appartient à chacun de vérifier leurs règles.
+
 ## Roadmap
 
 Voici les prochaines étapes que je prévois pour le projet.
@@ -45,8 +70,8 @@ Voici les prochaines étapes que je prévois pour le projet.
 |---|---|---|
 | 1 | Gestion de la lumière, profils, DualShock 4, DualSense et barre des tâches | Terminé |
 | 2 | Remapping des touches, zones mortes, calibration du drift et profils par jeu | Terminé |
-| 3 | Intégration de scripts Lua avec un environnement sécurisé | À venir |
-| 4 | Synchronisation musicale, mode Ambilight, raccourcis globaux, mises à jour automatiques et traduction anglaise | À venir |
+| 3 | Actions automatiques : anti-inactivité et auto-clic | Terminé |
+| 4 | Synchronisation musicale, mode Ambilight, mises à jour automatiques et traduction anglaise | À venir |
 | 5 | Autres manettes : 8BitDo, Xbox et autres modèles compatibles | À venir |
 
 ## Installation et compilation
@@ -107,14 +132,6 @@ Les paramètres de l'utilisateur sont enregistrés ici :
 ```text
 %APPDATA%\Driftless\settings.json
 ```
-
-## Scripts et utilisation
-
-Les scripts Lua prévus pour la phase 3 pourront être créés et partagés par les utilisateurs.
-
-L'objectif est de garder un environnement isolé pour ces scripts, sans accès direct aux fichiers ou au système.
-
-Attention : certains jeux en ligne interdisent les macros ou l'utilisation de manettes virtuelles. Il appartient à chaque utilisateur de vérifier les règles des jeux auxquels il joue.
 
 ## Crédits
 

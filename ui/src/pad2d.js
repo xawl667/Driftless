@@ -40,6 +40,7 @@ const LAYOUTS = {
 };
 
 const HIGHLIGHT = '#3fd0ff';
+const AUTO = '#ff9a2e';   // ce qu'un script envoie au jeu
 
 export function createPadView(container) {
   const cache = {};
@@ -85,6 +86,31 @@ export function createPadView(container) {
       if (rgb[0] === color[0] && rgb[1] === color[1] && rgb[2] === color[2]) return;
       color = rgb.slice();
       applyColor();
+    },
+    /**
+     * Ce que reçoit réellement le jeu (après remap et scripts), en orange quand ça diffère de tes doigts :
+     * touche pressée par un script, touche coupée (turbo), stick bougé par un script.
+     */
+    setOutput(out, input, show) {
+      if (!view) return;
+      for (const [name, g] of Object.entries(view.buttons)) {
+        const phys = !!input?.[name];
+        const game = !!out?.buttons?.includes(name);
+        g.classList.toggle('auto', !!show && game && !phys);
+        g.classList.toggle('cut', !!show && phys && !game);
+      }
+      for (const side of ['l', 'r']) {
+        const st = view.sticks[side];
+        if (!st) continue;
+        const ox = out ? out[side + 'x'] : 0, oy = out ? out[side + 'y'] : 0;
+        const ix = input?.[side + 'x'] || 0, iy = input?.[side + 'y'] || 0;
+        const phys3 = !!input?.[side + '3'], game3 = !!out?.buttons?.includes(side + '3');
+        st.group.classList.toggle('auto', !!show && game3 && !phys3);
+        st.group.classList.toggle('cut', !!show && phys3 && !game3);
+        const differs = !!show && out && Math.hypot(ox - ix, oy - iy) > 0.08 && Math.hypot(ox, oy) > 0.05;
+        st.out.style.display = differs ? '' : 'none';
+        if (differs) st.out.setAttribute('transform', `translate(${(ox * st.travel).toFixed(2)} ${(oy * st.travel).toFixed(2)})`);
+      }
     },
     setInput(s) {
       if (!view) return;
@@ -159,11 +185,17 @@ function build(svg, layout) {
       <feComposite in="c" in2="SourceAlpha" operator="in" result="tint"/>
       <feComposite in="SourceGraphic" in2="tint" operator="arithmetic" k1="0" k2="0.22" k3="0.85" k4="0"/>
     </filter>
+    <filter id="auto-${uid}" x="-5%" y="-5%" width="110%" height="110%">
+      <feFlood flood-color="${AUTO}" result="c"/>
+      <feComposite in="c" in2="SourceAlpha" operator="in" result="tint"/>
+      <feComposite in="SourceGraphic" in2="tint" operator="arithmetic" k1="0" k2="0.22" k3="0.85" k4="0"/>
+    </filter>
     <filter id="led-${uid}" x="0" y="0" width="100%" height="100%">
       <feGaussianBlur in="SourceGraphic" stdDeviation="${(2.2 * unit).toFixed(2)}" result="soft"/>
       <feComposite in="soft" in2="SourceAlpha" operator="in"/>
     </filter>`);
   svg.style.setProperty('--lit-filter', `url(#lit-${uid})`);
+  svg.style.setProperty('--auto-filter', `url(#auto-${uid})`);
 
   const view = { svg, buttons: {}, sticks: {}, triggers: {}, lights: [], touch: null };
 
@@ -182,8 +214,10 @@ function build(svg, layout) {
     const layer = overlayFor(g, 'stick-overlay');
     layer.innerHTML = `
       <circle cx="${cx}" cy="${cy}" r="${(r * 0.62).toFixed(2)}" class="stick-range"/>
+      <g class="stick-out"><circle cx="${cx}" cy="${cy}" r="${(r * 0.2).toFixed(2)}" class="stick-out-dot"/></g>
       <g class="stick-marker"><circle cx="${cx}" cy="${cy}" r="${(r * 0.17).toFixed(2)}" class="stick-dot"/></g>`;
-    view.sticks[side] = { group: g, marker: layer.querySelector('.stick-marker'), travel: r * 0.62 };
+    layer.querySelector('.stick-out').style.display = 'none';
+    view.sticks[side] = { group: g, marker: layer.querySelector('.stick-marker'), out: layer.querySelector('.stick-out'), travel: r * 0.62 };
   }
 
   // gâchettes : la forme se remplit de haut en bas selon la pression, avec le pourcentage

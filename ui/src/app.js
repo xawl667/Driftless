@@ -1,6 +1,7 @@
 import { createPadView } from './pad2d.js';
 import { send, onMessage } from './bridge.js';
 import { initRemap } from './remap.js';
+import { initActions } from './actions.js';
 import iconUsb from 'lucide-static/icons/usb.svg';
 import iconBluetooth from 'lucide-static/icons/bluetooth.svg';
 import iconWifi from 'lucide-static/icons/wifi.svg';
@@ -92,6 +93,11 @@ function onState(msg) {
   const main = pads[0];
   scene.setColor(main ? main.color : msg.preview);
   scene.setInput(main ? main.input : null);
+  // actions actives sur la manette : on montre aussi ce que reçoit le jeu
+  const padProfile = main && settings ? settings.profiles.find(p => p.id === main.profile) : null;
+  const actionsOn = !!(padProfile?.antiAfk?.enabled || padProfile?.turbo?.enabled);
+  scene.setOutput(main?.output, main?.input, actionsOn);
+  $('outputLegend').hidden = !actionsOn;
   const shown = main && main.profile === settings?.activeProfile ? main.color : msg.preview;
   $('previewSwatch').style.background = css(shown);
   const max = Math.max(...shown);
@@ -100,6 +106,7 @@ function onState(msg) {
   renderPads();
   renderHome();
   remap.onState(msg);
+  actions.onState(msg);
 }
 
 // ---------- accueil : la manette ----------
@@ -382,6 +389,7 @@ function renderControls() {
 
   for (const id of TOGGLES) $(id).checked = !!settings[id];
   remap.render();
+  actions.render();
   applyTheme();
   renderBackground();
   panel.scrollTop = scroll;
@@ -389,6 +397,7 @@ function renderControls() {
 
 // ---------- phase 2 : remap, sticks, jeux ----------
 const remap = initRemap({ $, getSettings: () => settings, active, commit, editProfile, send, onMessage, escapeHtml });
+const actions = initActions({ $, getSettings: () => settings, active, commit, editProfile, send, onMessage });
 
 setTimeout(() => $('hint').classList.add('hide'), 10000);
 send({ type: 'ready' });

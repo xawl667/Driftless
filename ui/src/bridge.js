@@ -22,7 +22,7 @@ const mock = {
         activeProfile: 'a', assignments: {}, startWithWindows: false, closeToTray: true, lowBatteryAlert: true, motion: false,
         balanceBrightness: true, background: 'black', backgroundDim: 40, backgroundVersion: 0,
         uiTheme: window.__mockTheme ?? 'system', modelOverrides: {}, previewModel: 'ds4',
-        virtualPad: false, virtualType: 'xbox360', hideController: false, hiddenByDriftless: [], cloakBefore: null,
+        virtualPad: false, virtualType: 'xbox360', hideController: false, hiddenByDriftless: [], cloakBefore: null, hotkeys: {},
         profiles: [
           { id: 'a', name: 'Bleu nuit', h: 221, s: 100, b: 100, h2: 330, s2: 100, effect: 'fixed', speed: 40, playerLed: -1, ...input() },
           { id: 'b', name: 'Rouge', h: 0, s: 100, b: 100, h2: 330, s2: 100, effect: 'breath', speed: 30, playerLed: -1, ...input() },
@@ -34,7 +34,7 @@ const mock = {
         const p = this.settings.profiles.find(x => x.id === this.settings.activeProfile) ?? this.settings.profiles[0];
         emit({ type: 'state', preview: hsv(p.h, p.s, p.b), pads: window.__mockPads ?? [], virt: window.__mockVirt ?? {
           status: this.settings.virtualPad ? 'ok' : 'off', error: null, count: (window.__mockPads ?? []).length,
-          hidhide: { installed: true, busy: false, cloaked: false, hidden: 0, others: 1 }, game: null, gameProfile: null } });
+          hidhide: { installed: true, busy: false, cloaked: false, hidden: 0, others: 1 }, game: null, gameProfile: null }, actions: window.__mockActions ?? { afk: '', turbo: '', afkMoving: false, turboOn: false, error: null } });
         requestAnimationFrame(tick);
       };
       tick();
@@ -46,7 +46,9 @@ const mock = {
 function input() {
   const stick = () => ({ inner: 0.06, outer: 0.97, anti: 0, curve: 1, shape: 'radial', centerX: 0, centerY: 0, invertY: false });
   return { mapping: {}, leftStick: stick(), rightStick: stick(), swapSticks: false,
-    l2Trigger: { inner: 0.02, outer: 0.98 }, r2Trigger: { inner: 0.02, outer: 0.98 }, games: [] };
+    l2Trigger: { inner: 0.02, outer: 0.98 }, r2Trigger: { inner: 0.02, outer: 0.98 }, games: [],
+    antiAfk: { enabled: false, wait: 5, stick: 'left', amplitude: 0.4, speed: 1, light: true },
+    turbo: { enabled: false, button: 'cross', interval: 0.25, mode: 'hold', light: true } };
 }
 
 function hsv(h, s, v) {

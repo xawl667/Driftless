@@ -54,6 +54,7 @@
       </div>
     </div>
   </section>
+  <div class="output-legend" id="outputLegend" hidden><i></i>En orange : ce que tes scripts envoient au jeu</div>
   <div class="hint" id="hint">Appuie sur les touches : elles s'allument sur la manette</div>
 
   <!-- panneau principal -->
@@ -69,6 +70,7 @@
       <button data-tab="light" class="active">Lumière</button>
       <button data-tab="keys">Touches</button>
       <button data-tab="sticks">Sticks</button>
+      <button data-tab="scripts">Scripts</button>
       <button data-tab="settings">Réglages</button>
     </nav>
 
@@ -160,6 +162,62 @@
       </div>
     </div>
 
+    <div class="tab" data-tab="scripts" hidden>
+      <div class="section card">
+        <div class="eyebrow">Prêt à fonctionner ?</div>
+        <ul class="checks">
+          <li id="chkPad"><i></i><span></span></li>
+          <li id="chkRemap"><i></i><span></span><button class="link-btn" id="fixRemap">Activer</button></li>
+          <li id="chkHide"><i></i><span></span><button class="link-btn" id="fixHide">Cacher la vraie manette</button></li>
+        </ul>
+        <div class="status-line ok flush" id="actionsNote" hidden></div>
+        <div class="effect-hint">Astuce : donne un raccourci clavier à chaque action pour l'activer ou la couper en plein jeu.</div>
+        <div class="status-line err flush" id="actionsError" hidden></div>
+      </div>
+
+      <div class="section card action-card" id="afkCard">
+        <label class="toggle"><input type="checkbox" id="afkEnabled"><i></i><span>Anti-inactivité<small>Dès que tu ne touches plus à rien, fait tourner un stick en continu pour ne pas être exclu. S'arrête dès que tu reprends la manette.</small></span></label>
+        <div class="action-live" id="afkStatus" hidden></div>
+        <div class="action-settings">
+          <label><span class="eyebrow">Démarre après <b id="afkWaitVal"></b></span><input type="range" id="afkWait" min="2" max="120" step="1"></label>
+          <div><span class="eyebrow">Stick</span>
+            <div class="segmented" id="afkStick"><button data-v="left">Gauche</button><button data-v="right">Droit</button><button data-v="both">Les deux</button></div>
+          </div>
+          <label><span class="eyebrow">Amplitude <b id="afkAmplitudeVal"></b></span><input type="range" id="afkAmplitude" min="10" max="100" step="5"></label>
+          <label><span class="eyebrow">Vitesse <b id="afkSpeedVal"></b></span><input type="range" id="afkSpeed" min="2" max="30" step="1"></label>
+          <label class="toggle small"><input type="checkbox" id="afkLight"><i></i><span>Lightbar violette pendant le mouvement</span></label>
+          <div class="hotkey"><span class="eyebrow">Raccourci clavier <span class="profile-actions"><button data-clear="antiAfk">Effacer</button></span></span>
+            <button class="hotkey-btn" data-action="antiAfk">Aucun</button>
+            <div class="status-line err flush" id="antiAfkHotkeyError" hidden></div></div>
+        </div>
+      </div>
+
+      <div class="section card action-card" id="turboCard">
+        <label class="toggle"><input type="checkbox" id="turboEnabled"><i></i><span>Auto-clic<small>Clique sur une touche à intervalle régulier, tant que tu la maintiens ou en continu après un appui.</small></span></label>
+        <div class="action-live" id="turboStatus" hidden></div>
+        <div class="action-settings">
+          <div><span class="eyebrow">Touche</span>
+            <div class="turbo-key"><select id="turboButton"></select><button class="btn-ghost" id="turboLearn" type="button">Choisir en appuyant sur la manette</button></div>
+          </div>
+          <label><span class="eyebrow">Un clic toutes les <b id="turboIntervalVal"></b></span><input type="range" id="turboInterval" min="5" max="200" step="5"></label>
+          <div><span class="eyebrow">Fonctionnement</span>
+            <div class="segmented" id="turboMode"><button data-v="hold">Tant que je maintiens</button><button data-v="toggle">Un appui démarre / arrête</button></div>
+          </div>
+          <label class="toggle small"><input type="checkbox" id="turboLight"><i></i><span>Lightbar orange quand l'auto-clic tourne</span></label>
+          <div class="hotkey"><span class="eyebrow">Raccourci clavier <span class="profile-actions"><button data-clear="turbo">Effacer</button></span></span>
+            <button class="hotkey-btn" data-action="turbo">Aucun</button>
+            <div class="status-line err flush" id="turboHotkeyError" hidden></div></div>
+        </div>
+      </div>
+
+      <div class="section">
+        <button class="btn-ghost" id="selfTestBtn">Vérifier que ça marche</button>
+        <div class="effect-hint">Crée une manette virtuelle temporaire pendant une dizaine de secondes et lit ce que Windows transmet réellement aux jeux. Aucune manette nécessaire.</div>
+        <div class="selftest" id="selfTestOut" hidden></div>
+      </div>
+      <div class="effect-hint">Certains jeux en ligne interdisent ce genre d'automatisation : vérifie leurs règles.</div>
+    </div>
+
     <div class="tab" data-tab="settings" hidden>
       <div class="section">
         <div class="eyebrow">Thème de l'interface</div>
@@ -195,7 +253,6 @@
       <div class="section roadmap">
         <div class="eyebrow">Bientôt dans Driftless</div>
         <ul>
-          <li>Scripts Lua</li>
           <li>Synchro musique et mode ambilight</li>
           <li>Raccourcis globaux et mises à jour automatiques</li>
         </ul>
@@ -203,7 +260,7 @@
       <div class="footer-actions">
         <button class="btn-ghost danger" id="quit">Quitter Driftless</button>
       </div>
-      <div class="version">Driftless 0.2 · phase 2<br>Visuels des manettes : Gamepad Asset Pack par AL2009man (MIT)<br>Icônes Lucide (ISC)</div>
+      <div class="version">Driftless 0.3 · phase 3<br>Visuels des manettes : Gamepad Asset Pack par AL2009man (MIT)<br>Icônes Lucide (ISC)</div>
     </div>
   </aside>
 

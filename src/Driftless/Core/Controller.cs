@@ -5,7 +5,7 @@ using Microsoft.Win32.SafeHandles;
 namespace Driftless.Core;
 
 /// <summary>Base commune DS4 / DualSense : ouverture HID, lecture en continu, écriture des rapports de sortie.</summary>
-public abstract class Controller : IDisposable
+public abstract class Controller : IDisposable, IActionTarget
 {
     protected readonly HidDevice Device;
     protected HidStream? Stream;
@@ -34,6 +34,9 @@ public abstract class Controller : IDisposable
     Rgb _color, _lastColor;
     byte _leds, _lastLeds = 0xFF;
     byte _rumbleLarge, _rumbleSmall, _lastLarge, _lastSmall;
+    // retours des scripts (avec date d'expiration)
+    Rgb _scriptLight; long _scriptLightUntil;
+    byte _scriptLarge, _scriptSmall; long _scriptRumbleUntil;
     long _lastWriteTicks;
     SafeFileHandle? _controlHandle;
 
@@ -90,7 +93,8 @@ public abstract class Controller : IDisposable
                 if (n <= 0) continue;
                 InputState snapshot;
                 lock (_input) { Parse(buf, n, _input); snapshot = _input.Clone(); }
-                try { InputReceived?.Invoke(this, snapshot); } catch { /* un abonné en erreur ne coupe pas la lecture */ }
+                try { InputReceived?.Invoke(this, snapshot); }
+                catch (Exception ex) { Diag.Error("lecture manette", ex); /* un abonné en erreur ne coupe pas la lecture */ }
             }
         }
         catch { }
@@ -120,6 +124,27 @@ public abstract class Controller : IDisposable
         Flush();
     }
 
+    /// <summary>Couleur imposée par un script, si elle est encore valable.</summary>
+    public Rgb? ScriptLight => Environment.TickCount64 < Interlocked.Read(ref _scriptLightUntil) ? _scriptLight : null;
+
+    public void SetScriptLight(Rgb color, double seconds)
+    {
+        _scriptLight = color;
+        Interlocked.Exchange(ref _scriptLightUntil, Environment.TickCount64 + (long)(seconds * 1000));
+    }
+
+    /// <summary>Vibration demandée par un script (fort/faible de 0 à 1) ; s'ajoute à celle du jeu.</summary>
+    public void SetScriptRumble(double large, double small, double seconds)
+    {
+        lock (_writeLock)
+        {
+            _scriptLarge = (byte)Math.Round(Math.Clamp(large, 0, 1) * 255);
+            _scriptSmall = (byte)Math.Round(Math.Clamp(small, 0, 1) * 255);
+            _scriptRumbleUntil = Environment.TickCount64 + (long)(seconds * 1000);
+        }
+        Flush();
+    }
+
     /// <summary>Écrit l'état de sortie s'il a changé (ou toutes les 2 s pour reprendre la main si un autre logiciel l'a modifié).</summary>
     void Flush()
     {
@@ -127,12 +152,15 @@ public abstract class Controller : IDisposable
         lock (_writeLock)
         {
             long now = Environment.TickCount64;
-            bool same = _color == _lastColor && _leds == _lastLeds && _rumbleLarge == _lastLarge && _rumbleSmall == _lastSmall;
+            bool scriptOn = now < _scriptRumbleUntil;
+            byte large = Math.Max(_rumbleLarge, scriptOn ? _scriptLarge : (byte)0);
+            byte small = Math.Max(_rumbleSmall, scriptOn ? _scriptSmall : (byte)0);
+            bool same = _color == _lastColor && _leds == _lastLeds && large == _lastLarge && small == _lastSmall;
             if (same && now - _lastWriteTicks < 2000) return;
-            var report = BuildOutput(_color, _leds, _rumbleLarge, _rumbleSmall);
+            var report = BuildOutput(_color, _leds, large, small);
             if (Write(report))
             {
-                _lastColor = _color; _lastLeds = _leds; _lastLarge = _rumbleLarge; _lastSmall = _rumbleSmall;
+                _lastColor = _color; _lastLeds = _leds; _lastLarge = large; _lastSmall = small;
                 _lastWriteTicks = now;
                 Color = _color;
             }

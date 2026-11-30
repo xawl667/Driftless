@@ -3,6 +3,14 @@ using System.Text.Json.Serialization;
 
 namespace Driftless.Core;
 
+/// <summary>Ancien format (scripts Lua, version 0.3) : lu une seule fois pour reprendre les réglages, plus jamais écrit.</summary>
+public sealed class ScriptRef
+{
+    public string Id { get; set; } = "";
+    public bool Enabled { get; set; } = true;
+    public Dictionary<string, string> Config { get; set; } = [];
+}
+
 public sealed class Profile
 {
     public string Id { get; set; } = Guid.NewGuid().ToString("N")[..8];
@@ -30,6 +38,14 @@ public sealed class Profile
     /// <summary>Exécutables (ex. "eldenring.exe") qui activent ce profil quand ils sont au premier plan.</summary>
     public List<string> Games { get; set; } = [];
 
+    // ---------- phase 3 : actions automatiques (code natif) ----------
+    public AntiAfkSettings AntiAfk { get; set; } = new();
+    public TurboSettings Turbo { get; set; } = new();
+
+    /// <summary>Ancien format Lua : migré vers AntiAfk / Turbo puis effacé.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public List<ScriptRef>? Scripts { get; set; }
+
     public void NormalizeInput()
     {
         Mapping ??= [];
@@ -44,6 +60,40 @@ public sealed class Profile
             .Select(g => Path.GetFileName(g.Trim()).ToLowerInvariant())
             .Where(g => g.Length is > 4 and < 100 && g.EndsWith(".exe"))
             .Distinct().ToList();
+        AntiAfk ??= new();
+        Turbo ??= new();
+        MigrateLegacyScripts();
+        AntiAfk.Normalize();
+        Turbo.Normalize();
+    }
+
+    void MigrateLegacyScripts()
+    {
+        if (Scripts == null) return;
+        static double? Num(Dictionary<string, string>? c, string k) =>
+            c != null && c.TryGetValue(k, out var v) && double.TryParse(v, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var d) ? d : null;
+        foreach (var r in Scripts)
+        {
+            var c = r?.Config;
+            if (r?.Id == "builtin:afk")
+            {
+                AntiAfk.Enabled = r.Enabled;
+                if (Num(c, "attente") is { } w) AntiAfk.Wait = w;
+                if (c != null && c.TryGetValue("stick", out var st)) AntiAfk.Stick = st;
+                if (Num(c, "amplitude") is { } a) AntiAfk.Amplitude = a / 100;
+                if (Num(c, "vitesse") is { } v) AntiAfk.Speed = v;
+                if (c != null && c.TryGetValue("lumiere", out var l)) AntiAfk.Light = l == "true";
+            }
+            else if (r?.Id == "builtin:autoclick")
+            {
+                Turbo.Enabled = r.Enabled;
+                if (c != null && c.TryGetValue("bouton", out var b)) Turbo.Button = b;
+                if (Num(c, "intervalle") is { } i) Turbo.Interval = i;
+                if (c != null && c.TryGetValue("mode", out var m)) Turbo.Mode = m;
+                if (c != null && c.TryGetValue("lumiere", out var l)) Turbo.Light = l == "true";
+            }
+        }
+        Scripts = null;
     }
 }
 
@@ -84,6 +134,9 @@ public sealed class AppSettings
     public List<string> HiddenByDriftless { get; set; } = [];
     /// <summary>État du masquage HidHide avant que Driftless l'active (restauré à la désactivation).</summary>
     public bool? CloakBefore { get; set; }
+
+    /// <summary>Raccourcis clavier globaux : action (« antiAfk », « turbo ») -> combinaison (« Ctrl+Alt+A »).</summary>
+    public Dictionary<string, string> Hotkeys { get; set; } = [];
 
     public Profile Active => Profiles.FirstOrDefault(p => p.Id == ActiveProfile) ?? Profiles[0];
 
@@ -127,6 +180,8 @@ public sealed class AppSettings
             p.NormalizeInput();
         }
         if (VirtualType is not ("xbox360" or "ds4")) VirtualType = "xbox360";
+        Hotkeys = (Hotkeys ?? []).Where(h => h.Key is "antiAfk" or "turbo" && HotkeyManager.TryParse(h.Value, out _, out _))
+                                 .ToDictionary(h => h.Key, h => h.Value);
         HiddenByDriftless = (HiddenByDriftless ?? []).Where(h => !string.IsNullOrWhiteSpace(h)).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
         // un même jeu ne peut appartenir qu'à un profil
         var seen = new HashSet<string>();

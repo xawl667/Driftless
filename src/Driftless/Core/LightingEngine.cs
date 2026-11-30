@@ -42,6 +42,7 @@ public sealed class LightingEngine : IDisposable
                     var input = pad.Snapshot();
                     var profile = s.ProfileFor(pad.Key, Game?.Invoke());
                     var color = Channel(pad.Id).Next(profile, t, input.Battery, input.Charging);
+                    if (pad.ScriptLight is { } fromScript) color = fromScript;
 
                     // alerte batterie faible : clignote en rouge
                     if (s.LowBatteryAlert && input.Battery is <= 15 && !input.Charging && t % 1.2 < 0.35)

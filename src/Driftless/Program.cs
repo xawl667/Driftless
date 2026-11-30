@@ -8,6 +8,14 @@ static class Program
     [STAThread]
     static void Main(string[] args)
     {
+        // auto-test dans l'exe publié : Driftless.exe --selftest rapport.txt
+        int i = Array.IndexOf(args, "--selftest");
+        if (i >= 0)
+        {
+            Core.SelfTest.Run(i + 1 < args.Length ? args[i + 1] : "selftest.txt");
+            return;
+        }
+
         using var mutex = new Mutex(true, MutexName, out bool first);
         if (!first)
         {

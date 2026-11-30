@@ -139,6 +139,8 @@ public static class Mapper
         return o;
     }
 
+    public static bool IsPressed(InputState s, string src) => Pressed(s, src);
+
     static bool Pressed(InputState s, string src) => src switch
     {
         "cross" => s.Cross, "circle" => s.Circle, "square" => s.Square, "triangle" => s.Triangle,

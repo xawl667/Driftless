@@ -1,3 +1,5 @@
+import { iconHtml, plain } from './glyphs.js';
+
 // Phase 2 : remap des touches, sticks (zones mortes, drift), gâchettes, jeux associés aux profils.
 
 const SOURCES = [
@@ -100,7 +102,7 @@ export function initRemap({ $, getSettings, active, commit, editProfile, send, o
     const s = getSettings();
     const xbox = s.virtualType !== 'ds4';
     const opt = (v, l) => `<option value="${v}"${v === selected ? ' selected' : ''}>${escapeHtml(l)}</option>`;
-    return `<optgroup label="Manette">${PAD_TARGETS.map(k => opt('pad:' + k, LABEL[k].split(' · ')[0] + (xbox && XBOX[k] ? ` (${XBOX[k]})` : ''))).join('')}
+    return `<optgroup label="Manette">${PAD_TARGETS.map(k => opt('pad:' + k, plain(k, LABEL[k].split(' · ')[0]) + (xbox && XBOX[k] && !'↑↓←→'.includes(XBOX[k]) ? `  (${XBOX[k]})` : ''))).join('')}
       ${opt('none', 'Désactivée')}</optgroup>
       <optgroup label="Clavier">${KEYS.map(([vk, l]) => opt('key:' + vk, l)).join('')}</optgroup>
       <optgroup label="Souris">${MOUSE.map(([v, l]) => opt(v, l)).join('')}</optgroup>`;
@@ -119,7 +121,7 @@ export function initRemap({ $, getSettings, active, commit, editProfile, send, o
       const target = p.mapping[src] ?? 'pad:' + src;
       const row = document.createElement('label');
       row.className = 'map-row' + (p.mapping[src] ? ' changed' : '');
-      row.innerHTML = `<i class="press-dot" data-src="${src}"></i><span class="map-src">${escapeHtml(label)}</span><select>${targetOptions(target)}</select>`;
+      row.innerHTML = `<i class="press-dot" data-src="${src}"></i><span class="map-src">${iconHtml(src, label)}</span><select>${targetOptions(target)}</select>`;
       row.querySelector('select').onchange = e => editProfile(pr => {
         if (e.target.value === 'pad:' + src) delete pr.mapping[src];
         else pr.mapping[src] = e.target.value;

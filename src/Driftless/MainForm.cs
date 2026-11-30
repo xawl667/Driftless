@@ -176,6 +176,12 @@ public sealed class MainForm : Form
     {
         JsonNode? msg;
         try { msg = JsonNode.Parse(e.WebMessageAsJson); } catch { return; }
+        try { HandleMessage(msg); }
+        catch (Exception ex) { Diag.Error("message " + (string?)msg?["type"], ex); }
+    }
+
+    void HandleMessage(JsonNode? msg)
+    {
         switch ((string?)msg?["type"])
         {
             case "ready":
@@ -215,6 +221,19 @@ public sealed class MainForm : Form
 
             case "refreshHidHide":
                 Task.Run(() => _app.Remap.SyncHiding());
+                break;
+
+            case "selfTest":
+                Task.Run(() =>
+                {
+                    var lines = SelfTest.Run(text => BeginInvokeSafe(() => Post(new { type = "selfTestProgress", text })));
+                    BeginInvokeSafe(() => Post(new { type = "selfTest", lines = lines.Select(l => new { ok = l.Ok, text = l.Text }) }));
+                });
+                break;
+
+            case "hotkeysPause":
+                // pendant la saisie d'un raccourci, les raccourcis déjà pris intercepteraient la touche
+                _app.Hotkeys.Apply((bool?)msg!["on"] == true ? new Dictionary<string, string>() : _app.Settings.Current.Hotkeys);
                 break;
 
             case "theme":
@@ -298,7 +317,10 @@ public sealed class MainForm : Form
             game,
             gameProfile = game != null ? settings.ProfileForGame(game)?.Id : null,
         };
-        Post(new { type = "state", preview = _app.Lighting.Preview.ToArray(), pads, virt });
+        var act = remap.Actions.Status();
+        var actions = new { afk = act.Afk, turbo = act.Turbo, afkMoving = act.AfkMoving, turboOn = act.TurboOn, error = remap.ActionError,
+                            hotkeyFailed = _app.Hotkeys.Failed };
+        Post(new { type = "state", preview = _app.Lighting.Preview.ToArray(), pads, virt, actions });
     }
 
     void Post(object message)

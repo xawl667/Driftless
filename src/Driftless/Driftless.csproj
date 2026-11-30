@@ -8,9 +8,9 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <AssemblyName>Driftless</AssemblyName>
     <RootNamespace>Driftless</RootNamespace>
-    <Version>0.1.0</Version>
+    <Version>0.3.0</Version>
     <Product>Driftless</Product>
-    <Description>Lightbar, profils et (bientôt) remap pour manettes DualShock 4 et DualSense</Description>
+    <Description>Lightbar, profils, remap, zones mortes, anti-inactivité et auto-clic pour manettes DualShock 4 et DualSense</Description>
     <ApplicationIcon>Assets\icon.ico</ApplicationIcon>
     <ApplicationHighDpiMode>PerMonitorV2</ApplicationHighDpiMode>
     <!-- publication : un seul .exe autonome -->
