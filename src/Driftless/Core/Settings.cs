@@ -113,6 +113,8 @@ public sealed class AppSettings
     public bool BalanceBrightness { get; set; } = true;
     /// <summary>Interface sans animations (choix de l'utilisateur, indépendant du réglage de Windows).</summary>
     public bool ReduceMotion { get; set; }
+    /// <summary>Statut Discord (jeu en cours, manette, profil) visible par les amis.</summary>
+    public bool DiscordPresence { get; set; } = true;
     /// <summary>Thème de l'interface : system | dark | light</summary>
     public string UiTheme { get; set; } = "system";
     /// <summary>Modèle choisi à la main pour une manette (clé = numéro de série), si la détection se trompe.</summary>

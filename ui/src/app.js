@@ -67,7 +67,7 @@ const CONNECTIONS = {
   wireless: { label: 'Sans fil', icon: iconWifi },
   connected: { label: 'Connectée', icon: iconCheck },
 };
-const TOGGLES = ['startWithWindows', 'closeToTray', 'lowBatteryAlert', 'balanceBrightness', 'reduceMotion', 'autoUpdate'];
+const TOGGLES = ['startWithWindows', 'closeToTray', 'lowBatteryAlert', 'balanceBrightness', 'reduceMotion', 'discordPresence', 'autoUpdate'];
 
 // ---------- couleurs ----------
 function hsvToRgb(h, s, v) {

@@ -349,4 +349,6 @@ export const EN = {
   "Microsoft Edge WebView2.": "Microsoft Edge WebView2.",
   "Réduire les animations": "Reduce animations",
   "Coupe l'animation de lancement, les fondus et les aperçus animés": "Turns off the launch animation, fades and animated previews",
+  "Afficher sur Discord": "Show on Discord",
+  "Tes amis voient ton jeu, ta manette et ton profil. Discord doit être ouvert sur ce PC.": "Your friends see your game, controller and profile. Discord must be running on this PC.",
 };

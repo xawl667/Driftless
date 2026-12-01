@@ -15,6 +15,8 @@ public sealed class TrayApp : ApplicationContext
     readonly SynchronizationContext _ui;
     readonly HotkeyManager _hotkeys;
     readonly Updater _updater;
+    readonly DiscordPresence _discord;
+    DateTimeOffset _padSince = DateTimeOffset.UtcNow;  // première manette branchée (durée affichée sur Discord)
     MainForm? _window;
     bool _quitting;
 
@@ -29,6 +31,26 @@ public sealed class TrayApp : ApplicationContext
         _lighting = new LightingEngine(_pads, _settings);
         _remap = new RemapEngine(_pads, _settings, _games);
         _lighting.Game = () => _remap.CurrentGame;
+        _games.IsKnownGame = exe => _settings.Current.ProfileForGame(exe) != null;
+
+        // statut Discord : jeu, manette, profil (rien sans manette ; désactivable dans les réglages)
+        _discord = new DiscordPresence(() =>
+        {
+            var pad = _pads.Pads.FirstOrDefault();
+            var profile = pad != null ? _settings.Current.ProfileFor(pad.Key, _remap.CurrentGame).Name : null;
+            bool open = _window is { IsDisposed: false, Visible: true };
+            return DiscordPresence.Describe(pad, profile, _games.Game, open, _padSince);
+        }, () => _settings.Current.DiscordPresence);
+        int padCount = _pads.Pads.Count;
+        _pads.Changed += () =>
+        {
+            int n = _pads.Pads.Count;
+            if (padCount == 0 && n > 0) _padSince = DateTimeOffset.UtcNow;
+            padCount = n;
+            _discord.Refresh();
+        };
+        _settings.Changed += _discord.Refresh;
+        _games.Changed += _discord.Refresh;
 
         _tray = new NotifyIcon { Icon = AppIcon, Text = "Driftless", Visible = true };
 
@@ -60,7 +82,7 @@ public sealed class TrayApp : ApplicationContext
         new Thread(() => { while (showEvent.WaitOne()) _ui.Post(_ => ShowWindow(), null); }) { IsBackground = true }.Start();
         // l'installateur / le désinstallateur demande de quitter proprement (HidHide restauré, manettes virtuelles retirées)
         var quitEvent = new EventWaitHandle(false, EventResetMode.AutoReset, Program.QuitEventName);
-        new Thread(() => { if (quitEvent.WaitOne()) _ui.Post(_ => Quit(), null); }) { IsBackground = true }.Start();
+        new Thread(() => { if (quitEvent.WaitOne()) _ui.Post(_ => Quit(restarting: false, ask: false), null); }) { IsBackground = true }.Start();
 
         if (!startHidden) ShowWindow();
     }
@@ -169,14 +191,17 @@ public sealed class TrayApp : ApplicationContext
 
     public void Quit() => Quit(restarting: false);
 
-    void Quit(bool restarting)
+    /// <param name="ask">false quand l'installateur ferme Driftless : aucune question (elle le bloquerait),
+    /// la vraie manette cachée redevient visible d'office.</param>
+    void Quit(bool restarting, bool ask = true)
     {
         if (_quitting) return;
         _quitting = true;
 
         // la manette virtuelle disparaît avec Driftless : si la vraie est cachée, les jeux ne verraient plus rien
         // (inutile pour une mise à jour : la nouvelle version recrée la manette virtuelle aussitôt)
-        if (!restarting && _settings.Current.HiddenByDriftless.Count > 0)
+        if (!restarting && !ask && _settings.Current.HiddenByDriftless.Count > 0) _remap.SyncHiding(forceUnhide: true);
+        else if (!restarting && _settings.Current.HiddenByDriftless.Count > 0)
         {
             var answer = MessageBox.Show(Lang.T(
                 "Driftless va se fermer et la manette virtuelle avec lui.\n\n" +
@@ -191,6 +216,7 @@ public sealed class TrayApp : ApplicationContext
 
         _settings.SaveNow();
         _hotkeys.Dispose();
+        _discord.Dispose();
         _updater.Dispose();
         _remap.Dispose();
         _games.Dispose();
