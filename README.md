@@ -71,17 +71,15 @@ Attention : certains jeux en ligne interdisent ce genre d'automatisation. Il app
 - Animation de lancement, fondus entre les écrans ; *Réglages → Réduire les animations* pour les couper.
 - **Mises à jour automatiques** depuis GitHub (taille et empreinte SHA-256 vérifiées), installées d'un clic.
 - Icône dans la zone de notification, lancement avec Windows.
+- **Statut Discord** (Rich Presence) : tes amis voient ton jeu, ta manette et ton profil, avec un bouton vers Driftless.
+  Tout passe en local par l'application Discord du PC ; désactivable dans *Réglages → Afficher sur Discord*.
 
-## Roadmap
+## La suite
 
-| Phase | Objectif | État |
-|---|---|---|
-| 1 | Lumière, profils, DualShock 4, DualSense et barre des tâches | Terminé |
-| 2 | Remap des touches, zones mortes, calibration du drift et profils par jeu | Terminé |
-| 3 | Actions automatiques : anti-inactivité et auto-clic | Terminé |
-| 4 | Synchronisation musicale, Ambilight, mises à jour automatiques et anglais | Terminé |
-| 5 | Xbox, 8BitDo, Switch Pro et nouvelle interface | Terminé |
-| 6 | Vérification au premier lancement, installateur, dessins officiels Xbox / Switch, animation de lancement | Terminé |
+Driftless ne s'arrête pas là : un overlay pour les streamers, les gâchettes adaptatives de la DualSense,
+la visée au gyroscope, un labo pour tester l'usure de tes sticks… et d'autres surprises.
+
+Le détail est dans la [roadmap](ROADMAP.md). Des idées ou un bug ? Ouvre une [issue](https://github.com/xawl667/Driftless/issues).
 
 ## Compiler le projet
 
