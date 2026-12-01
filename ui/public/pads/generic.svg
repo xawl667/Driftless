@@ -50,7 +50,6 @@
   <!-- boutons du centre -->
   <g inkscape:label="View"><rect class="gp-part" x="418" y="226" width="42" height="24" rx="12"/></g>
   <g inkscape:label="Menu"><rect class="gp-part" x="540" y="226" width="42" height="24" rx="12"/></g>
-  <g inkscape:label="Capture" display="none"><rect class="gp-part" x="414" y="268" width="30" height="30" rx="6"/><circle cx="429" cy="283" r="7" fill="none" stroke="#8d95a3" stroke-width="3"/></g>
   <g inkscape:label="Home"><circle class="gp-part" cx="500" cy="178" r="24"/><circle cx="500" cy="178" r="9" fill="none" stroke="#8d95a3" stroke-width="3"/></g>
 
   <!-- boutons de façade -->

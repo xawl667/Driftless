@@ -11,7 +11,23 @@
   <div class="bg-dim" id="bgDim"></div>
   <div class="stage-glow" id="glow"></div>
   <main class="pad-stage"><div class="pad" id="pad"></div></main>
-  <div class="loader" id="loader"><div class="spinner"></div>Chargement…</div>
+  <!-- lancement : le D se dessine, puis s'efface quand l'interface est prête -->
+  <div class="splash" id="splash" aria-hidden="true">
+    <svg class="splash-logo" viewBox="0 0 100 100">
+      <defs>
+        <linearGradient id="splashGrad" x1="0.3" y1="0" x2="0.55" y2="1">
+          <stop offset="0" stop-color="#16e0ff"/>
+          <stop offset="0.5" stop-color="#7d68ff"/>
+          <stop offset="1" stop-color="#ff4fe6"/>
+        </linearGradient>
+        <filter id="splashBlur" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="6"/></filter>
+      </defs>
+      <path class="splash-glow" d="M35 24.5 H52 A25.5 25.5 0 0 1 52 75.5 H35" pathLength="100"/>
+      <rect class="splash-bar" x="22" y="18" width="13" height="64" rx="1.5"/>
+      <path class="splash-bowl" d="M35 24.5 H52 A25.5 25.5 0 0 1 52 75.5 H35" pathLength="100"/>
+    </svg>
+    <div class="splash-word" data-no-i18n>Driftless</div>
+  </div>
 
   <!-- manettes connectées -->
   <section class="pads glass on-stage" id="padsCard">
@@ -55,11 +71,11 @@
           <span>DualSense</span>
         </button>
         <button class="model-card" data-model="xbox">
-          <div class="thumb"><img src="pads/generic.svg" alt=""></div>
+          <div class="thumb"><img src="pads/xboxseries.svg" alt=""></div>
           <span>Xbox</span>
         </button>
         <button class="model-card" data-model="nintendo">
-          <div class="thumb"><img src="pads/generic.svg" alt=""></div>
+          <div class="thumb"><img src="pads/switchpro.svg" alt=""></div>
           <span>Switch Pro</span>
         </button>
       </div>
@@ -275,7 +291,7 @@
       <div class="section">
         <div class="eyebrow">Fond de la scène</div>
         <div class="segmented" id="bgMode">
-          <button data-bg="black">Noir uni</button>
+          <button data-bg="black">Uni</button>
           <button data-bg="image">Personnalisé</button>
           <button data-bg="wallpaper">Fond du PC</button>
         </div>
@@ -292,6 +308,7 @@
         <label class="toggle"><input type="checkbox" id="closeToTray"><i></i><span>Garder en arrière-plan à la fermeture<small>Les effets continuent, l'icône reste près de l'horloge</small></span></label>
         <label class="toggle"><input type="checkbox" id="lowBatteryAlert"><i></i><span>Alerte batterie faible<small>La lightbar clignote en rouge sous 15 %</small></span></label>
         <label class="toggle"><input type="checkbox" id="balanceBrightness"><i></i><span>Luminosité égale entre les couleurs<small>Atténue le vert, le jaune et le blanc pour qu'ils ne paraissent pas plus forts que le bleu ou le rouge</small></span></label>
+        <label class="toggle"><input type="checkbox" id="reduceMotion"><i></i><span>Réduire les animations<small>Coupe l'animation de lancement, les fondus et les aperçus animés</small></span></label>
       </div>
 
       <div class="section card">
@@ -309,6 +326,14 @@
         <label class="toggle" style="margin-top:12px"><input type="checkbox" id="autoUpdate"><i></i><span>Rechercher automatiquement<small>Au démarrage puis toutes les 6 heures. Rien ne s'installe sans ton clic.</small></span></label>
       </div>
 
+      <div class="section card">
+        <div class="eyebrow">Installation</div>
+        <div class="update-row">
+          <span class="effect-hint flush-hint">Pilotes ViGEmBus et HidHide, logiciels en conflit, manette.</span>
+          <button class="btn-ghost" id="openSetup">Vérifier</button>
+        </div>
+      </div>
+
       <div class="section card" id="supportedCard">
         <div class="eyebrow">Manettes compatibles</div>
         <div class="supported" id="supportedList"></div>
@@ -320,6 +345,21 @@
       <div class="version"><span id="appVersion" data-no-i18n>Driftless</span><br>Visuels des manettes : Gamepad Asset Pack par AL2009man (MIT)<br>Icônes Lucide (ISC)</div>
     </div>
   </aside>
+
+  <!-- premier lancement : vérification de ce dont Driftless a besoin -->
+  <section class="setup" id="setup" hidden>
+    <div class="setup-inner">
+      <div class="setup-brand"><i class="setup-mark"></i>Driftless</div>
+      <h1 class="setup-title">Bienvenue</h1>
+      <p class="setup-lead">Vérifions que ton PC a tout ce qu'il faut. Ça ne prend que quelques secondes.</p>
+      <div class="setup-list" id="setupList"></div>
+      <div class="setup-foot">
+        <button class="btn-primary setup-go" id="setupContinue">C'est parti</button>
+        <button class="link-btn" id="setupRecheck">Vérifier à nouveau</button>
+      </div>
+      <p class="setup-note" id="setupNote">Tu pourras revenir ici depuis les réglages.</p>
+    </div>
+  </section>
 
   <!-- boîte de dialogue (renommer un profil) -->
   <dialog id="dialog" class="glass">

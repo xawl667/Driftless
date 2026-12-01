@@ -14,7 +14,7 @@ public sealed class MainForm : Form
     const string Host = "https://app.driftless/";
 
     readonly TrayApp _app;
-    readonly WebView2 _web = new() { Dock = DockStyle.Fill, DefaultBackgroundColor = Color.FromArgb(7, 8, 12) };
+    readonly WebView2 _web = new() { Dock = DockStyle.Fill };
     readonly System.Windows.Forms.Timer _stateTimer = new() { Interval = 16 };
     bool _ready;
     string? _langScript;   // script qui donne la langue à l'interface avant ses propres scripts
@@ -24,7 +24,12 @@ public sealed class MainForm : Form
         _app = app;
         Text = "Driftless";
         Icon = TrayApp.AppIcon;
-        BackColor = Color.FromArgb(7, 8, 12);
+        // couleur de la scène du thème dès l'ouverture : aucun flash avant que l'interface s'affiche
+        var stage = StartDark ? Color.FromArgb(5, 5, 6) : Color.FromArgb(251, 251, 252);
+        BackColor = stage;
+        _web.DefaultBackgroundColor = stage;
+        // WebView2 affiche du noir le temps de démarrer : il reste caché jusqu'à la première page prête
+        _web.Visible = false;
         StartPosition = FormStartPosition.CenterScreen;
         MinimumSize = new Size(1000, 660);
         Size = new Size(1320, 840);
@@ -65,8 +70,8 @@ public sealed class MainForm : Form
     {
         if (!IsHandleCreated) return;
         int on = dark ? 1 : 0;
-        int caption = dark ? 0x001B1410 : 0x00F8F6F4;   // BGR
-        int text = dark ? 0x00F7F1EE : 0x00211815;
+        int caption = dark ? 0x00131111 : 0x00F7F6F6;   // BGR : #111113 / #f6f6f7, comme le panneau
+        int text = dark ? 0x00EFECEC : 0x001B1818;
         DwmSetWindowAttribute(Handle, 20, ref on, 4);
         DwmSetWindowAttribute(Handle, 35, ref caption, 4);
         DwmSetWindowAttribute(Handle, 36, ref text, 4);
@@ -75,7 +80,7 @@ public sealed class MainForm : Form
     protected override void OnHandleCreated(EventArgs e)
     {
         base.OnHandleCreated(e);
-        ApplyTitleBar(true);
+        ApplyTitleBar(StartDark);
     }
 
     protected override async void OnLoad(EventArgs e)
@@ -117,7 +122,25 @@ public sealed class MainForm : Form
         _app.Lighting.PreviewWanted = Visible; // fenêtre cachée : l'aperçu seul ne doit pas lancer la capture du son ou de l'écran
     }
 
-    static string LangScript() => $"window.__lang = '{Lang.Code}'; window.__version = '{Updater.CurrentText}';";
+    string LangScript() => $"window.__lang = '{Lang.Code}'; window.__version = '{Updater.CurrentText}'; window.__theme = '{(StartDark ? "dark" : "light")}'; window.__reduceMotion = {(_app.Settings.Current.ReduceMotion ? "true" : "false")};";
+
+    /// <summary>Thème choisi dans les réglages, ou celui de Windows (« Système »).</summary>
+    bool StartDark => _app.Settings.Current.UiTheme switch
+    {
+        "dark" => true,
+        "light" => false,
+        _ => WindowsDark(),
+    };
+
+    static bool WindowsDark()
+    {
+        try
+        {
+            using var key = Microsoft.Win32.Registry.CurrentUser.OpenSubKey(@"Software\Microsoft\Windows\CurrentVersion\Themes\Personalize");
+            return key?.GetValue("AppsUseLightTheme") is not int light || light == 0;
+        }
+        catch { return true; }
+    }
 
     /// <summary>Langue changée : l'interface est rechargée dans la nouvelle langue (les réglages sont déjà enregistrés).</summary>
     async void ReloadInterface()
@@ -204,6 +227,7 @@ public sealed class MainForm : Form
         {
             case "ready":
                 _ready = true;
+                _web.Visible = true;
                 Post(new { type = "supported", pads = SupportedPads.All });
                 PushSettings();
                 PushWallpaper();
@@ -233,6 +257,32 @@ public sealed class MainForm : Form
 
             case "installUpdate":
                 _app.InstallUpdate();
+                break;
+
+            // ---------- vérification de l'installation (premier lancement, ou depuis les réglages) ----------
+            case "setupCheck":
+                Task.Run(() => { var items = SystemCheck.Run(); BeginInvokeSafe(() => Post(new { type = "setup", items })); });
+                break;
+
+            case "setupInstall":
+                var what = (string?)msg!["id"] ?? "";
+                Task.Run(async () =>
+                {
+                    var error = await SystemCheck.InstallAsync(what, (phase, progress) =>
+                        BeginInvokeSafe(() => Post(new { type = "setupProgress", id = what, phase, progress })));
+                    var items = SystemCheck.Run();
+                    BeginInvokeSafe(() =>
+                    {
+                        Post(new { type = "setupProgress", id = what, phase = error == null ? "done" : "error", progress = 1.0, error });
+                        Post(new { type = "setup", items });
+                    });
+                });
+                break;
+
+            case "setupPage":
+                // seules les pages des pilotes connus, jamais une adresse venant de la page
+                if (SystemCheck.ReleasePage((string?)msg!["id"] ?? "") is { } page)
+                    System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(page) { UseShellExecute = true });
                 break;
 
             case "openReleasePage":

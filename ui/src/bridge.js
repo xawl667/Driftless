@@ -24,14 +24,25 @@ const MOCK_PADS = {
   '8bitdo': { kind: '8bitdo-u2c', model: 'generic', name: '8BitDo Ultimate 2C', family: 'xbox', connection: 'usb', battery: null,
     caps: { light: false, playerLeds: false, rumble: false, battery: false, touchpad: false, motion: false },
     sources: ['cross', 'circle', 'square', 'triangle', 'up', 'down', 'left', 'right', 'l1', 'r1', 'l2', 'r2', 'l3', 'r3', 'share', 'options', 'ps', 'l4', 'r4'] },
+  xbox: { kind: 'xinput', model: 'xbox', name: 'Manette Xbox Series', family: 'xbox', connection: 'usb', battery: null,
+    caps: { light: false, playerLeds: false, rumble: true, battery: false, touchpad: false, motion: false },
+    sources: ['cross', 'circle', 'square', 'triangle', 'up', 'down', 'left', 'right', 'l1', 'r1', 'l2', 'r2', 'l3', 'r3', 'share', 'options', 'ps'] },
+  xbox360: { kind: 'xinput', model: 'xbox360', name: 'Manette Xbox 360 ou compatible', family: 'xbox', connection: 'usb', battery: null,
+    caps: { light: false, playerLeds: false, rumble: true, battery: false, touchpad: false, motion: false },
+    sources: ['cross', 'circle', 'square', 'triangle', 'up', 'down', 'left', 'right', 'l1', 'r1', 'l2', 'r2', 'l3', 'r3', 'share', 'options', 'ps'] },
+  switchpro: { kind: 'switchpro', model: 'nintendo', name: 'Manette Switch Pro', family: 'nintendo', connection: 'bluetooth', battery: 75,
+    caps: { light: false, playerLeds: false, rumble: false, battery: true, touchpad: false, motion: false },
+    sources: ['cross', 'circle', 'square', 'triangle', 'up', 'down', 'left', 'right', 'l1', 'r1', 'l2', 'r2', 'l3', 'r3', 'share', 'options', 'ps', 'touchpad'] },
 };
+// ?press=up,cross,l1,r2 : touches enfoncées (gâchettes à 60 %), ?lx=0.7 : stick gauche poussé
+const pressed = Object.fromEntries((query.get('press') ?? '').split(',').filter(Boolean).map(k => [k, k === 'l2' || k === 'r2' ? 0.6 : true]));
 function mockPad(name) {
   const m = MOCK_PADS[name];
   if (!m) return null;
   const sony = ['cross', 'circle', 'square', 'triangle', 'up', 'down', 'left', 'right', 'l1', 'r1', 'l2', 'r2', 'l3', 'r3', 'share', 'options', 'ps', 'touchpad', 'mic'];
   return { id: 'mock-' + name, key: 'mock-' + name, kind: m.kind, model: m.model, name: m.name, family: m.family, caps: m.caps,
     sources: m.sources ?? (m.kind === 'ds4' ? sony.filter(s => s !== 'mic') : sony), connection: m.connection, output: null, slot: 0, profile: 'a',
-    color: null, input: { lx: 0, ly: 0, rx: 0, ry: 0, l2: 0, r2: 0, buttons: [], battery: m.battery, charging: false } };
+    color: null, input: { lx: +(query.get('lx') ?? 0), ly: 0, rx: 0, ry: 0, l2: 0, r2: 0, buttons: [], battery: m.battery, charging: false, ...pressed } };
 }
 const SUPPORTED = [
   { name: 'DualSense', detail: 'PS5, et DualSense Edge', family: 'playstation', connections: ['usb', 'bluetooth'], features: ['light', 'playerLeds', 'rumble', 'battery', 'touchpad'] },
@@ -50,7 +61,7 @@ const mock = {
         balanceBrightness: true, background: 'black', backgroundDim: 40, backgroundVersion: 0,
         uiTheme: window.__mockTheme ?? query.get('theme') ?? 'system', modelOverrides: {}, previewModel: 'ds4',
         virtualPad: false, virtualType: 'xbox360', hideController: false, hiddenByDriftless: [], cloakBefore: null, hotkeys: {},
-        language: 'system', autoUpdate: true,
+        language: 'system', autoUpdate: true, setupDone: !query.has('setup'),
         profiles: [
           { id: 'a', name: 'Bleu nuit', h: 221, s: 100, b: 100, h2: 330, s2: 100, effect: 'fixed', musicMode: 'pulse', speed: 40, playerLed: -1, ...input() },
           { id: 'b', name: 'Rouge', h: 0, s: 100, b: 100, h2: 330, s2: 100, effect: 'breath', musicMode: 'pulse', speed: 30, playerLed: -1, ...input() },
@@ -65,6 +76,15 @@ const mock = {
       // capture sans écran (navigateur sans affichage) : les transitions y restent figées
       if (query.has('shot')) document.head.insertAdjacentHTML('beforeend', '<style>*{transition:none!important;animation:none!important}</style>');
       if (query.has('menu')) setTimeout(() => document.getElementById('profileBtn')?.click(), 400);
+      // ?splashAt=800 : copie figée de l'écran de lancement à 800 ms (pour en vérifier chaque étape)
+      if (query.has('splashAt')) setTimeout(() => {
+        const copy = document.getElementById('splash').cloneNode(true);
+        copy.id = 'splashCopy';
+        copy.classList.remove('done', 'instant');
+        document.body.appendChild(copy);
+        copy.getBoundingClientRect();                       // styles calculés : les animations existent
+        for (const an of copy.getAnimations({ subtree: true })) { an.pause(); an.currentTime = +query.get('splashAt'); }
+      }, 50);
       const tab = query.get('tab');
       if (tab) setTimeout(() => tab === 'settings' ? window.__openSettings?.() : document.querySelector(`#tabs [data-tab="${tab}"]`)?.click(), 300);
       emit({ type: 'update', update: window.__mockUpdate ?? { status: 'uptodate', current: '0.4.0', latest: null, progress: 0, canInstall: true } });
@@ -80,6 +100,26 @@ const mock = {
       tick();
     }
     if (msg.type === 'settings') this.settings = msg.settings;
+    // vérification de l'installation : ?setup=missing simule un PC sans ViGEmBus ni HidHide
+    if (msg.type === 'setupCheck') {
+      const missing = query.get('setup') === 'missing' && !this.installed;
+      setTimeout(() => emit({ type: 'setup', items: [
+        { id: 'webview2', status: 'ok', detail: '131.0.2903.70' },
+        { id: 'vigem', status: missing ? 'missing' : 'ok' },
+        { id: 'hidhide', status: missing ? 'missing' : 'ok' },
+        { id: 'conflicts', status: query.has('conflict') ? 'warn' : 'ok', detail: query.has('conflict') ? 'DS4Windows' : null },
+      ] }), 700);
+    }
+    if (msg.type === 'setupInstall') {
+      let p = 0;
+      const step = () => {
+        p += 0.2;
+        if (p < 1) { emit({ type: 'setupProgress', id: msg.id, phase: 'download', progress: p }); setTimeout(step, 250); return; }
+        emit({ type: 'setupProgress', id: msg.id, phase: 'install', progress: 1 });
+        setTimeout(() => { this.installed = true; emit({ type: 'setupProgress', id: msg.id, phase: 'done', progress: 1 }); this.receive({ type: 'setupCheck' }); }, 900);
+      };
+      step();
+    }
   },
 };
 

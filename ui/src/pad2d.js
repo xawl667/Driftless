@@ -53,16 +53,44 @@ const LAYOUTS = {
     offColor: '#1d1f24',
   },
 };
-// mêmes dessins, variantes par famille (en attendant les dessins officiels du Gamepad Asset Pack)
-LAYOUTS.xbox = { ...LAYOUTS.generic, hide: ['L4', 'R4'] };
+// Xbox Series / One / Elite (et manettes XInput inconnues)
+LAYOUTS.xbox = {
+  file: 'pads/xboxseries.svg',
+  buttons: {
+    triangle: 'Y Button', square: 'X Button', circle: 'B Button', cross: 'A Button',
+    share: 'View Button', options: 'Menu Button', ps: 'Xbox Guide Button',
+  },
+  halves: [{ group: 'Bumpers', names: ['l1', 'r1'] }],  // LB et RB : une seule forme pour les deux
+  dpad: 'Main D-PAD',                                     // croix d'une seule pièce : branches ajoutées
+  sticks: { l: 'Left Stick', r: 'Right Stick' },
+  triggers: { l2: 'Left Trigger', r2: 'Right Trigger' },
+  lights: [],
+};
+// Xbox 360 et compatibles (identité 045E:028E des manettes tierces en mode X)
+LAYOUTS.xbox360 = {
+  file: 'pads/xbox360.svg',
+  buttons: {
+    triangle: 'Y Button', square: 'X Button', circle: 'B Button', cross: 'A Button',
+    share: 'Back Button', options: 'Start Button', ps: 'Xbox Button',
+    l1: 'Left Bumper', r1: 'Right Bumper',
+  },
+  dpad: 'Regular D-PAD',
+  sticks: { l: 'Left Stick', r: 'Right Stick' },
+  triggers: { l2: 'Left Trigger', r2: 'Right Trigger' },
+  lights: [],
+};
+// Switch Pro : noms positionnels (cross = bouton du bas = B chez Nintendo)
 LAYOUTS.nintendo = {
-  ...LAYOUTS.generic,
-  buttons: { ...LAYOUTS.generic.buttons, touchpad: 'Capture', l4: undefined, r4: undefined },
-  hide: ['L4', 'R4'],
-  show: ['Capture'],
-  // même position physique, autres lettres : B en bas, A à droite, Y à gauche, X en haut
-  relabel: { A: 'B', B: 'A', X: 'Y', Y: 'X', LB: 'L', RB: 'R', LT: 'ZL', RT: 'ZR' },
-  recolor: { A: '#c9ced8', B: '#c9ced8', X: '#c9ced8', Y: '#c9ced8' },
+  file: 'pads/switchpro.svg',
+  buttons: {
+    triangle: 'X Button', square: 'Y Button', circle: 'A Button', cross: 'B Button',
+    share: 'Minus', options: 'Plus', ps: 'Home', touchpad: 'Capture',
+    l1: 'L Bumper', r1: 'R Bumper',
+  },
+  dpad: 'D-PAD',
+  sticks: { l: 'Left Joystick', r: 'Right Joystick' },
+  triggers: { l2: 'ZL Trigger', r2: 'ZR Trigger' },
+  lights: [],
 };
 
 const HIGHLIGHT = '#3fd0ff';
@@ -91,9 +119,20 @@ export function createPadView(container) {
     wanted = kind;
     const next = await load(kind);
     if (wanted !== kind) return;
+    // autre manette : l'ancienne s'efface, la nouvelle apparaît (pas de saut brutal)
+    const old = container.firstElementChild;
+    const motion = !document.documentElement.classList.contains('reduce-motion');
+    if (old && motion) {
+      await container.animate([{ opacity: 1 }, { opacity: 0, transform: 'scale(0.985)' }],
+        { duration: 140, easing: 'ease-in' }).finished.catch(() => {});
+      if (wanted !== kind) return;
+    }
     container.replaceChildren(next.svg);
     view = next;
     applyColor();
+    if (old && motion)
+      container.animate([{ opacity: 0, transform: 'scale(0.985)' }, { opacity: 1, transform: 'none' }],
+        { duration: 340, easing: 'cubic-bezier(0.2, 0.7, 0.2, 1)' });
   }
 
   function applyColor() {
@@ -181,7 +220,8 @@ function build(svg, layout) {
   svg.classList.add('pad-svg');
 
   const label = g => (g.getAttributeNS(INK_NS, 'label') ?? g.getAttribute('inkscape:label') ?? '').trim();
-  const groups = [...svg.querySelectorAll('g')];
+  // calques, mais aussi formes nommées (ZL / ZR, L / R de la Switch Pro sont de simples tracés)
+  const groups = [...svg.querySelectorAll('g, path, rect, circle, ellipse, polygon')];
   const find = (name, within) => groups.find(g => label(g) === name && (!within || within.contains(g)));
 
   // le SVG doit être dans le document pour mesurer les calques
@@ -225,22 +265,54 @@ function build(svg, layout) {
 
   const view = { svg, buttons: {}, sticks: {}, triggers: {}, lights: [], touch: null };
 
-  // variantes d'un même dessin : calques cachés / montrés, lettres renommées
-  for (const lab of layout.hide ?? []) find(lab)?.setAttribute('display', 'none');
-  for (const lab of layout.show ?? []) find(lab)?.removeAttribute('display');
-  for (const [lab, text] of Object.entries(layout.relabel ?? {})) {
-    const tx = find(lab)?.querySelector('text');
-    if (tx) tx.textContent = text;
-  }
-  for (const [lab, color] of Object.entries(layout.recolor ?? {})) {
-    const tx = find(lab)?.querySelector('text');
-    if (tx) tx.setAttribute('fill', color);
-  }
-
   for (const [name, lab] of Object.entries(layout.buttons)) {
     if (!lab) continue;
     const g = find(lab);
     if (g) { g.classList.add('btn'); view.buttons[name] = g; }
+  }
+
+  // deux boutons dessinés d'une seule forme (LB + RB) : chaque moitié s'allume seule, le centre jamais
+  for (const { group, names } of layout.halves ?? []) {
+    const g = find(group);
+    if (!g) continue;
+    const b = bbox(g);
+    names.forEach((n, i) => {
+      const clipId = `half-${n}-${uid}`;
+      const x = i === 0 ? b.x : b.x + b.width * 0.58;
+      defs.insertAdjacentHTML('beforeend',
+        `<clipPath id="${clipId}"><rect x="${x}" y="${b.y - 1}" width="${b.width * 0.42}" height="${b.height + 2}"/></clipPath>`);
+      const half = g.cloneNode(true);
+      half.removeAttribute('id');
+      half.querySelectorAll('[id]').forEach(e => e.removeAttribute('id'));
+      half.setAttribute('clip-path', `url(#${clipId})`);
+      half.classList.add('btn', 'half');
+      g.parentNode.insertBefore(half, g.nextSibling);
+      view.buttons[n] = half;
+    });
+  }
+
+  // croix directionnelle d'une seule pièce : quatre branches qui s'allument par-dessus
+  if (layout.dpad) {
+    const g = find(layout.dpad);
+    if (g) {
+      const b = bbox(g);
+      const cx = b.x + b.width / 2, cy = b.y + b.height / 2;
+      const half = Math.min(b.width, b.height) / 2, t = half * 0.66, gap = t * 0.12;
+      const layer = overlayFor(g, 'dpad-layer');
+      const arms = {
+        up: [cx - t / 2, cy - half, t, half - gap],
+        down: [cx - t / 2, cy + gap, t, half - gap],
+        left: [cx - half, cy - t / 2, half - gap, t],
+        right: [cx + gap, cy - t / 2, half - gap, t],
+      };
+      for (const [name, [x, y, w, h]] of Object.entries(arms)) {
+        const r = document.createElementNS(SVG_NS, 'rect');
+        for (const [k, v] of Object.entries({ x, y, width: w, height: h, rx: t * 0.22 })) r.setAttribute(k, v.toFixed(2));
+        r.setAttribute('class', 'dpad-arm');
+        layer.appendChild(r);
+        view.buttons[name] = r;
+      }
+    }
   }
 
   // sticks : un repère suit le mouvement dans la course du stick

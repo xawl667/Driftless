@@ -59,6 +59,9 @@ public sealed class ControllerManager : IDisposable
         if (changed) Changed?.Invoke();
     }
 
+    /// <summary>Relance une recherche (après un changement de HidHide, par exemple).</summary>
+    public void Rescan() => ScheduleScan();
+
     void ScheduleScan()
     {
         // les événements arrivent en rafale : on regroupe

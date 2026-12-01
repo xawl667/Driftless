@@ -22,6 +22,7 @@
   --seg-shadow: 0 1px 2px rgba(0, 0, 0, 0.45), inset 0 0 0 1px rgba(255, 255, 255, 0.05);
   --menu-shadow: 0 16px 40px rgba(0, 0, 0, 0.55), 0 0 0 1px rgba(255, 255, 255, 0.04);
   --knob-off: #a1a1aa;
+  --stage: #050506;
   color-scheme: dark;
 }
 [data-theme="light"] {
@@ -43,8 +44,19 @@
   --seg-shadow: 0 1px 3px rgba(0, 0, 0, 0.12), 0 0 0 1px rgba(0, 0, 0, 0.05);
   --menu-shadow: 0 16px 40px rgba(0, 0, 0, 0.16), 0 0 0 1px rgba(0, 0, 0, 0.06);
   --knob-off: #ffffff;
+  --stage: #fbfbfc;
   color-scheme: light;
 }
+/* fond « Uni » en mode clair : la scène est claire, ce qui s'affiche dessus aussi */
+.stage-light .on-stage {
+  --panel: #f6f6f7; --surface: #ffffff; --surface-2: #efeff1; --surface-3: #e2e2e6;
+  --line: rgba(0, 0, 0, 0.06); --line-2: rgba(0, 0, 0, 0.1); --line-3: rgba(0, 0, 0, 0.2);
+  --text: #18181b; --muted: #5f5f68; --dim: #92929b; --active: #18181b; --on-active: #ffffff;
+  --track: rgba(0, 0, 0, 0.1); --seg: #ffffff; --seg-shadow: 0 1px 3px rgba(0, 0, 0, 0.12), 0 0 0 1px rgba(0, 0, 0, 0.05);
+  color-scheme: light;
+}
+/* avant que l'interface connaisse le thème choisi : on suit Windows (pas de flash sombre au lancement) */
+@media (prefers-color-scheme: light) { :root:not([data-theme]) { --stage: #fbfbfc; } }
 :root {
   --c: #3b82f6;          /* lumière de la manette (mise à jour en direct) */
   --panel-w: 372px;
@@ -57,6 +69,9 @@
   --display: "Segoe UI Variable Display", "Segoe UI", system-ui, sans-serif;
   --mono: "Cascadia Mono", Consolas, ui-monospace, monospace;
 }
+/* la couleur de la lumière glisse au lieu de sauter (halo, aperçu) */
+@property --c { syntax: '<color>'; inherits: true; initial-value: #3b82f6; }
+:root { transition: --c 0.3s linear; }
 [data-theme="light"] { --ok: #16a34a; --warn: #c27c0e; --err: #dc2626; }
 
 * { box-sizing: border-box; }
@@ -67,7 +82,7 @@ body {
   font-variant-emoji: text;   /* flèches ↑ ↓ en texte, jamais en emoji coloré */
   font-size: 13px;
   color: var(--text);
-  background: #050506;
+  background: var(--stage);
   user-select: none;
   -webkit-font-smoothing: antialiased;
 }
@@ -75,8 +90,8 @@ button { font: inherit; color: inherit; }
 :focus-visible { outline: 2px solid var(--line-3); outline-offset: 2px; }
 b, .num { font-variant-numeric: tabular-nums; }
 
-/* ---------- scène (toujours sombre, indépendante du thème) ---------- */
-.bg { position: fixed; inset: 0; background: #050506 center / cover no-repeat; }
+/* ---------- scène ---------- */
+.bg { position: fixed; inset: 0; background: var(--stage) center / cover no-repeat; }
 .bg-dim { position: fixed; inset: 0; background: #000; opacity: 0; transition: opacity 0.2s; pointer-events: none; }
 /* halo : la manette éclaire la scène de sa propre couleur */
 .stage-glow {
@@ -86,6 +101,16 @@ b, .num { font-variant-numeric: tabular-nums; }
   filter: blur(30px);
 }
 body.no-light .stage-glow { opacity: 0; }
+.stage-light .stage-glow { opacity: 0.3; }
+.stage-light .home-title h1 { color: #18181b; text-shadow: none; }
+.stage-light .home-meta { color: rgba(24, 24, 27, 0.6); }
+.stage-light .link { color: rgba(24, 24, 27, 0.5); text-decoration-color: rgba(24, 24, 27, 0.2); }
+.stage-light .link:hover { color: #18181b; text-decoration-color: currentColor; }
+.stage-light .hint, .stage-light .picker-label { color: rgba(24, 24, 27, 0.42); }
+.stage-light .model-card { background: rgba(0, 0, 0, 0.025); border-color: rgba(0, 0, 0, 0.08); color: rgba(24, 24, 27, 0.55); }
+.stage-light .model-card:hover { background: rgba(0, 0, 0, 0.05); color: #18181b; }
+.stage-light .model-card.active { background: #ffffff; border-color: rgba(24, 24, 27, 0.5); color: #18181b; }
+.stage-light .glass.on-stage { box-shadow: 0 12px 36px rgba(0, 0, 0, 0.08); }
 
 .pad-stage {
   position: fixed; left: 0; top: 0; bottom: 0; right: var(--panel-w); display: grid; place-items: center;
@@ -106,14 +131,55 @@ body.no-light .stage-glow { opacity: 0; }
 .pad-svg .stick-marker.moving .stick-dot { opacity: 1; }
 .pad-svg .stick-out-dot { fill: #ff9a2e; stroke: #0b0d12; stroke-width: 2px; vector-effect: non-scaling-stroke; }
 .pad-svg .touch-dot { fill: var(--live); opacity: 0.9; }
+/* croix d'une seule pièce (Xbox, Switch Pro) : branches ajoutées par-dessus le dessin */
+.pad-svg .dpad-arm { fill: var(--live); opacity: 0; transition: opacity 0.06s; pointer-events: none; }
+.pad-svg .dpad-arm.lit { opacity: 0.72; }
+.pad-svg .dpad-arm.auto { fill: #ff9a2e; opacity: 0.72; }
+.pad-svg .dpad-arm.cut { opacity: 0.25; fill: #888; }
+/* moitié d'une forme partagée (LB / RB de la Xbox Series) : visible seulement quand elle s'allume */
+.pad-svg .half:not(.lit):not(.auto) { opacity: 0; }
 
-.loader {
-  position: fixed; left: calc((100% - var(--panel-w)) / 2); top: 50%; transform: translate(-50%, -50%);
-  display: flex; align-items: center; gap: 10px; color: rgba(255, 255, 255, 0.5); font-size: 12.5px; transition: opacity 0.6s;
-}
-.loader.done { opacity: 0; pointer-events: none; }
-.spinner { width: 14px; height: 14px; border-radius: 50%; border: 2px solid rgba(255, 255, 255, 0.15); border-top-color: #fff; animation: spin 0.8s linear infinite; }
 @keyframes spin { to { transform: rotate(360deg); } }
+
+/* ---------- lancement : le D se dessine ---------- */
+.splash {
+  --sp-bg: #050506; --sp-fg: #ececef; --sp-bar: #3a3d46;
+  position: fixed; inset: 0; z-index: 100; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 26px;
+  background: var(--sp-bg); transition: opacity 0.5s ease 0.1s, visibility 0s linear 0.6s;
+}
+[data-theme="light"] .splash { --sp-bg: #fbfbfc; --sp-fg: #18181b; --sp-bar: #2d3038; }
+@media (prefers-color-scheme: light) { :root:not([data-theme]) .splash { --sp-bg: #fbfbfc; --sp-fg: #18181b; --sp-bar: #2d3038; } }
+.splash.done { opacity: 0; visibility: hidden; pointer-events: none; }
+.splash-logo { width: 116px; height: 116px; overflow: visible; transition: transform 0.6s cubic-bezier(0.2, 0.7, 0.2, 1), opacity 0.35s ease; }
+.splash.done .splash-logo { transform: scale(1.1); opacity: 0; }
+.splash.done .splash-word { opacity: 0; transition: opacity 0.25s; }
+/* 1. la barre monte  2. la courbe se trace  3. le halo s'allume  4. le nom se pose */
+.splash-bar { fill: var(--sp-bar); transform-box: fill-box; transform-origin: 50% 100%; transform: scaleY(0); animation: sp-bar 0.5s cubic-bezier(0.16, 1, 0.3, 1) 0.12s forwards; }
+.splash-bowl { fill: none; stroke: url(#splashGrad); stroke-width: 13; stroke-dasharray: 100; stroke-dashoffset: 100; animation: sp-draw 0.85s cubic-bezier(0.65, 0, 0.35, 1) 0.34s forwards; }
+.splash-glow { fill: none; stroke: url(#splashGrad); stroke-width: 16; filter: url(#splashBlur); opacity: 0; animation: sp-glow 1.4s ease-out 1s forwards; }
+.splash-word {
+  font-family: var(--display); font-weight: 600; font-size: 21px; color: var(--sp-fg);
+  letter-spacing: 0.5em; padding-left: 0.5em; opacity: 0; transform: translateY(6px);
+  animation: sp-word 0.75s cubic-bezier(0.2, 0.7, 0.2, 1) 0.9s forwards;
+}
+@keyframes sp-bar { to { transform: scaleY(1); } }
+@keyframes sp-draw { to { stroke-dashoffset: 0; } }
+@keyframes sp-glow { 0% { opacity: 0; } 45% { opacity: 0.8; } 100% { opacity: 0.4; } }
+@keyframes sp-word { to { opacity: 1; transform: none; letter-spacing: 0.08em; padding-left: 0.08em; } }
+/* déjà vue dans cette session (changement de langue) : pas de deuxième lancement */
+.splash.instant { display: none; }
+
+/* ---------- apparitions ---------- */
+.home-title:not([hidden]), .picker:not([hidden]) { animation: rise 0.45s cubic-bezier(0.2, 0.7, 0.2, 1); }
+.pads:not([hidden]) { animation: rise 0.35s cubic-bezier(0.2, 0.7, 0.2, 1); }
+@keyframes rise { from { opacity: 0; transform: translateY(8px); } }
+/* changement de thème ou de fond : fondu de toute la fenêtre */
+::view-transition-old(root), ::view-transition-new(root) { animation-duration: 0.35s; animation-timing-function: ease; }
+/* Réglages → « Réduire les animations » (choix fait dans Driftless, indépendant de Windows) */
+.reduce-motion *, .reduce-motion *::before, .reduce-motion *::after {
+  animation-duration: 0.01ms !important; animation-delay: 0s !important; transition-duration: 0.01ms !important;
+}
+.reduce-motion .fx { animation: none !important; }
 
 /* surfaces flottantes (manettes, boîtes de dialogue) */
 .glass {
@@ -346,7 +412,6 @@ body.no-light .stage-glow { opacity: 0; }
 @keyframes fx-slide { to { background-position: 200% 0; } }
 @keyframes fx-music { 0%, 100% { transform: scale(0.7); } 18% { transform: scale(1.08); } 36% { transform: scale(0.82); } 54% { transform: scale(1); } 72% { transform: scale(0.75); } 86% { transform: scale(0.95); } }
 @keyframes fx-hue { to { filter: hue-rotate(360deg); } }
-@media (prefers-reduced-motion: reduce) { .fx { animation: none !important; } }
 .music-mode { margin-top: 12px; }
 .row-slider { display: block; margin-top: 16px; }
 .color2 { margin-top: 16px; }
@@ -562,3 +627,63 @@ dialog input:focus { border-color: var(--line-3); box-shadow: 0 0 0 3px var(--li
 .app-item span { font-size: 12px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 380px; }
 .app-item:hover { background: var(--surface); }
 .app-item.active { background: var(--surface); border-color: var(--line-3); }
+
+/* ---------- premier lancement : vérification de l'installation ---------- */
+.setup {
+  position: fixed; inset: 0; z-index: 50; display: grid; place-items: center; overflow-y: auto; padding: 40px 20px;
+  background:
+    radial-gradient(900px 520px at 50% -8%, color-mix(in srgb, var(--c) 16%, transparent), transparent 70%),
+    var(--panel);
+  animation: setup-in 0.35s ease-out;
+}
+.setup.closing { animation: setup-out 0.32s ease-in forwards; pointer-events: none; }
+@keyframes setup-in { from { opacity: 0; } }
+@keyframes setup-out { to { opacity: 0; transform: scale(1.015); } }
+.setup-inner { width: min(580px, 100%); display: flex; flex-direction: column; }
+.setup-brand { display: flex; align-items: center; gap: 9px; font-family: var(--display); font-weight: 600; font-size: 14px; color: var(--muted); letter-spacing: 0.2px; }
+.setup-mark { width: 10px; height: 10px; border-radius: 50%; background: var(--c); box-shadow: 0 0 14px var(--c); }
+.setup-title { margin: 26px 0 0; font-family: var(--display); font-size: 34px; font-weight: 600; letter-spacing: -0.6px; }
+.setup-lead { margin: 8px 0 26px; color: var(--muted); font-size: 14px; line-height: 1.5; }
+.setup-list { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 4px 18px; }
+.setup-row {
+  display: grid; grid-template-columns: 22px 1fr auto; gap: 4px 14px; align-items: center; padding: 15px 0; position: relative;
+  animation: row-in 0.4s ease-out both; animation-delay: calc(var(--i) * 60ms + 80ms);
+}
+.setup-row + .setup-row { border-top: 1px solid var(--line); }
+@keyframes row-in { from { opacity: 0; transform: translateY(6px); } }
+.setup-text b { display: flex; align-items: center; gap: 8px; font-size: 13.5px; font-weight: 600; }
+.setup-text small { display: block; margin-top: 3px; color: var(--muted); font-size: 12px; line-height: 1.45; }
+.setup-act { display: flex; align-items: center; gap: 10px; justify-self: end; text-align: right; }
+.setup-state { font-size: 12.5px; color: var(--muted); max-width: 190px; transition: color 0.2s; }
+.setup-row[data-status="ok"] .setup-state { color: var(--text); }
+.setup-row[data-status="warn"] .setup-state { color: var(--warn); }
+.setup-row[data-status="error"] .setup-state { color: var(--err); }
+.setup-btn { padding: 6px 13px; }
+.setup-page { font-size: 11.5px; }
+.setup-row[data-status="missing"] .setup-btn { background: var(--active); color: var(--on-active); border-color: var(--active); font-weight: 600; }
+
+/* icône d'état : cercle qui tourne, coche, point d'attention */
+.setup-ico { width: 20px; height: 20px; border-radius: 50%; position: relative; display: grid; place-items: center; transition: background 0.25s, border-color 0.25s; }
+.setup-row[data-status="checking"] .setup-ico, .setup-row[data-status="busy"] .setup-ico {
+  border: 2px solid var(--line-2); border-top-color: var(--text); animation: spin 0.8s linear infinite;
+}
+.setup-row[data-status="ok"] .setup-ico { background: var(--ok); }
+.setup-row[data-status="ok"] .setup-ico::after {
+  content: ""; width: 9px; height: 5px; border: 2px solid #0d0d0f; border-top: 0; border-right: 0; transform: translateY(-1px) rotate(-45deg);
+  animation: tick 0.25s ease-out;
+}
+@keyframes tick { from { transform: translateY(-1px) rotate(-45deg) scale(0.4); opacity: 0; } }
+.setup-row[data-status="missing"] .setup-ico { border: 2px solid var(--line-3); }
+.setup-row[data-status="warn"] .setup-ico, .setup-row[data-status="error"] .setup-ico { background: var(--warn); }
+.setup-row[data-status="error"] .setup-ico { background: var(--err); }
+.setup-row[data-status="warn"] .setup-ico::after, .setup-row[data-status="error"] .setup-ico::after {
+  content: "!"; font-size: 12px; font-weight: 800; color: #0d0d0f; line-height: 1;
+}
+.setup-bar { grid-column: 2 / -1; height: 3px; border-radius: 2px; background: var(--track); overflow: hidden; display: none; margin-top: 8px; }
+.setup-row[data-status="busy"] .setup-bar { display: block; }
+.setup-bar i { display: block; height: 100%; width: 0; background: var(--active); border-radius: 2px; transition: width 0.25s ease-out; }
+
+.setup-foot { display: flex; align-items: center; gap: 16px; margin-top: 24px; }
+.setup-go { padding: 10px 22px; font-size: 13.5px; border-radius: 10px; }
+.setup-note { margin: 12px 0 0; font-size: 12px; color: var(--dim); }
+.flush-hint { margin: 0; }

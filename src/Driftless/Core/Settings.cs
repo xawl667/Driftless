@@ -111,6 +111,8 @@ public sealed class AppSettings
     public bool Motion { get; set; }
     /// <summary>Corrige l'écart de luminosité perçue entre les couleurs (le vert paraît plus fort que le bleu).</summary>
     public bool BalanceBrightness { get; set; } = true;
+    /// <summary>Interface sans animations (choix de l'utilisateur, indépendant du réglage de Windows).</summary>
+    public bool ReduceMotion { get; set; }
     /// <summary>Thème de l'interface : system | dark | light</summary>
     public string UiTheme { get; set; } = "system";
     /// <summary>Modèle choisi à la main pour une manette (clé = numéro de série), si la détection se trompe.</summary>
@@ -124,6 +126,8 @@ public sealed class AppSettings
     /// <summary>Change à chaque nouvelle image (évite le cache).</summary>
     public int BackgroundVersion { get; set; }
     public bool TrayHintShown { get; set; }
+    /// <summary>Écran de vérification du premier lancement déjà passé.</summary>
+    public bool SetupDone { get; set; }
 
     // ---------- phase 2 : manette virtuelle ----------
     /// <summary>Remap actif : une manette virtuelle (ViGEmBus) reçoit les commandes traitées.</summary>

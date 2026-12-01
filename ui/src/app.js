@@ -4,6 +4,7 @@ import { setFamily } from './glyphs.js';
 import { send, onMessage } from './bridge.js';
 import { initRemap } from './remap.js';
 import { initActions } from './actions.js';
+import { initSetup } from './setup.js';
 import iconUsb from 'lucide-static/icons/usb.svg';
 import iconBluetooth from 'lucide-static/icons/bluetooth.svg';
 import iconWifi from 'lucide-static/icons/wifi.svg';
@@ -15,6 +16,29 @@ import iconTick from 'lucide-static/icons/check.svg';
 import iconCharging from 'lucide-static/icons/zap.svg';
 
 const $ = id => document.getElementById(id);
+// thème connu par le cœur avant le chargement : la première image a déjà les bonnes couleurs
+if (window.__theme) document.documentElement.dataset.theme = window.__theme;
+// « Réduire les animations » (réglage de Driftless) : connu avant la première image pour l'écran de lancement
+const reducedMotion = () => document.documentElement.classList.contains('reduce-motion');
+if (window.__reduceMotion) document.documentElement.classList.add('reduce-motion');
+
+// ---------- lancement : le D se dessine, puis s'efface dès que l'interface est prête ----------
+const SPLASH_MIN = 1850;   // temps pour voir l'animation en entier (ms depuis l'ouverture de la page)
+let splashGone = false;
+if (sessionStorage.getItem('splashSeen')) { $('splash').classList.add('instant'); splashGone = true; }
+sessionStorage.setItem('splashSeen', '1');
+function splashReady() {
+  if (splashGone) return;
+  splashGone = true;
+  setTimeout(() => {
+    $('splash').classList.add('done');
+    setTimeout(() => $('splash').remove(), 800);
+  }, Math.max(0, SPLASH_MIN - performance.now()));
+}
+setTimeout(splashReady, 4000); // filet de sécurité si le dessin tarde
+/** Change l'affichage en fondu (thème, fond) ; sans effet la première fois. */
+const fade = (fn, animate) => (animate && document.startViewTransition && !reducedMotion()
+  ? document.startViewTransition(fn) : fn());
 const PRESETS = [
   '#0050ff', '#00b4ff', '#00ffd0', '#00ff40', '#b4ff00',
   '#ffd000', '#ff5a00', '#ff0000', '#ff0080', '#c800ff', '#6a00ff',
@@ -43,7 +67,7 @@ const CONNECTIONS = {
   wireless: { label: 'Sans fil', icon: iconWifi },
   connected: { label: 'Connectée', icon: iconCheck },
 };
-const TOGGLES = ['startWithWindows', 'closeToTray', 'lowBatteryAlert', 'balanceBrightness', 'autoUpdate'];
+const TOGGLES = ['startWithWindows', 'closeToTray', 'lowBatteryAlert', 'balanceBrightness', 'reduceMotion', 'autoUpdate'];
 
 // ---------- couleurs ----------
 function hsvToRgb(h, s, v) {
@@ -94,6 +118,7 @@ onMessage(msg => {
   if (msg.type === 'settings') {
     if (settings && performance.now() - lastLocalEdit < 400) return; // notre propre modification qui revient
     settings = msg.settings;
+    setup.onSettings(settings);
     if (syncFamily()) remap.rebuild();
     renderControls();
     renderPads(true);
@@ -171,6 +196,7 @@ function onState(msg) {
   renderPads();
   renderHome();
   renderSupported();
+  setup.onState();
   remap.onState(msg);
   actions.onState(msg);
   // après onState : remap et actions connaissent déjà la nouvelle manette
@@ -202,6 +228,7 @@ function renderCaps() {
 
 // ---------- accueil : la manette ----------
 let homeKey = '';
+let lastHomeId = null;
 function renderHome(force = false) {
   if (!settings) return;
   const main = pads[0];
@@ -210,7 +237,11 @@ function renderHome(force = false) {
   if (key === homeKey && !force) return;
   homeKey = key;
 
-  scene.setModel(model).then(() => $('loader').classList.add('done'));
+  scene.setModel(model).then(splashReady);
+  // autre manette : son nom arrive en douceur
+  if (main && lastHomeId && main.id !== lastHomeId)
+    $('homeTitle').animate([{ opacity: 0, transform: 'translateY(6px)' }, { opacity: 1, transform: 'none' }], { duration: 380, easing: 'cubic-bezier(.2,.7,.2,1)' });
+  lastHomeId = main?.id ?? lastHomeId;
   $('picker').hidden = !!main;
   $('homeTitle').hidden = !main;
   document.querySelectorAll('#picker .model-card').forEach(b => b.classList.toggle('active', b.dataset.model === settings.previewModel));
@@ -473,8 +504,9 @@ function applyTheme() {
   const theme = dark ? 'dark' : 'light';
   document.querySelectorAll('#uiTheme button').forEach(b => b.classList.toggle('active', b.dataset.theme === settings.uiTheme));
   if (theme === appliedTheme) return;
+  const first = !appliedTheme;
   appliedTheme = theme;
-  document.documentElement.dataset.theme = theme;
+  fade(() => { document.documentElement.dataset.theme = theme; renderBackground(); }, !first);
   send({ type: 'theme', dark });
 }
 document.querySelectorAll('#uiTheme button').forEach(b => {
@@ -503,7 +535,7 @@ $('bgDimRange').oninput = e => { settings.backgroundDim = +e.target.value; commi
 let shownBg = '';
 function renderBackground() {
   const mode = settings.background;
-  let url = '', color = '#000';
+  let url = '', color = '';   // « Uni » : la couleur de la scène suit le thème (noir ou blanc)
   if (mode === 'image' && settings.backgroundVersion > 0) url = `user/background?v=${settings.backgroundVersion}`;
   if (mode === 'wallpaper') {
     if (wallpaper.hasImage) url = `user/wallpaper?v=${wallpaper.version}`;
@@ -511,10 +543,14 @@ function renderBackground() {
   }
   const keyBg = url + color;
   if (keyBg !== shownBg) {
-    shownBg = keyBg;
-    $('bg').style.backgroundImage = url ? `url("${url}")` : 'none';
-    $('bg').style.backgroundColor = color;
+    const first = !shownBg;          // premier affichage : pas de fondu
+    shownBg = keyBg || 'plain';
+    fade(() => {
+      $('bg').style.backgroundImage = url ? `url("${url}")` : 'none';
+      $('bg').style.backgroundColor = color;
+    }, !first);
   }
+  document.body.classList.toggle('stage-light', mode === 'black' && document.documentElement.dataset.theme === 'light');
   const hasPicture = mode !== 'black';
   $('bgDim').style.opacity = hasPicture ? settings.backgroundDim / 100 : 0;
   document.querySelectorAll('#bgMode button').forEach(b => b.classList.toggle('active', b.dataset.bg === mode));
@@ -581,6 +617,7 @@ function renderControls() {
   $('hueRow').hidden ||= music && p.musicMode === 'beat';
 
   for (const id of TOGGLES) $(id).checked = !!settings[id];
+  document.documentElement.classList.toggle('reduce-motion', !!settings.reduceMotion);
   document.querySelectorAll('#language button').forEach(b => b.classList.toggle('active', b.dataset.lang === (settings.language ?? 'system')));
   remap.render();
   actions.render();
@@ -598,6 +635,7 @@ document.addEventListener('input', e => { if (e.target.type === 'range') fillRan
 // ---------- phase 2 : remap, sticks, jeux ----------
 const remap = initRemap({ $, getSettings: () => settings, active, commit, editProfile, send, onMessage, escapeHtml });
 const actions = initActions({ $, getSettings: () => settings, active, commit, editProfile, send, onMessage });
+const setup = initSetup({ $, send, onMessage, getSettings: () => settings, commit, getPads: () => pads, escapeHtml });
 
 setTimeout(() => $('hint').classList.add('hide'), 10000);
 send({ type: 'ready' });

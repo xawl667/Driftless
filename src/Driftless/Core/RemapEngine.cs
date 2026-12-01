@@ -143,6 +143,9 @@ public sealed class RemapEngine : IDisposable
                         st.CloakBefore ??= cloakBefore;
                         foreach (var id in toHide) if (!st.HiddenByDriftless.Contains(id, cmp)) st.HiddenByDriftless.Add(id);
                     });
+                    // Driftless vient d'être autorisé (nouvel emplacement après une installation) : les manettes déjà
+                    // cachées deviennent visibles pour lui, mais Windows ne le signale pas -> on recherche à nouveau
+                    if (!state.Apps.Contains(exe, cmp)) _pads.Rescan();
                 }
                 Notify?.Invoke("hidhide", new { ok, action = "hide" });
             }

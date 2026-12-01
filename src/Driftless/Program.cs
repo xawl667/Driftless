@@ -4,6 +4,7 @@ static class Program
 {
     const string MutexName = "Driftless.SingleInstance";
     internal const string ShowEventName = "Driftless.Show";
+    internal const string QuitEventName = "Driftless.Quit";
 
     [STAThread]
     static void Main(string[] args)
@@ -24,6 +25,14 @@ static class Program
         }
 
         using var mutex = new Mutex(true, MutexName, out bool first);
+        // installateur / désinstallateur : Driftless.exe --quit ferme l'instance ouverte proprement et attend sa fin
+        if (args.Contains("--quit"))
+        {
+            if (first) return; // rien d'ouvert
+            try { EventWaitHandle.OpenExisting(QuitEventName).Set(); } catch { return; }
+            try { mutex.WaitOne(TimeSpan.FromSeconds(15)); } catch (AbandonedMutexException) { }
+            return;
+        }
         // relancé par une mise à jour : on attend que l'ancienne version ait fini de se fermer
         if (!first && args.Contains("--updated"))
         {

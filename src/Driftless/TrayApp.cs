@@ -58,6 +58,9 @@ public sealed class TrayApp : ApplicationContext
         // une seconde instance demande à afficher la fenêtre
         var showEvent = new EventWaitHandle(false, EventResetMode.AutoReset, Program.ShowEventName);
         new Thread(() => { while (showEvent.WaitOne()) _ui.Post(_ => ShowWindow(), null); }) { IsBackground = true }.Start();
+        // l'installateur / le désinstallateur demande de quitter proprement (HidHide restauré, manettes virtuelles retirées)
+        var quitEvent = new EventWaitHandle(false, EventResetMode.AutoReset, Program.QuitEventName);
+        new Thread(() => { if (quitEvent.WaitOne()) _ui.Post(_ => Quit(), null); }) { IsBackground = true }.Start();
 
         if (!startHidden) ShowWindow();
     }

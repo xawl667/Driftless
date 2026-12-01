@@ -79,7 +79,8 @@ public sealed class XInputPad : Controller
     public override string Kind => "xinput";
     public override string DisplayName => _name;
     public override string Family => "xbox";
-    public override string Visual => "xbox";
+    /// <summary>Dessin : Xbox 360 (et l'identité 045E:028E des manettes tierces en mode X), sinon Xbox Series.</summary>
+    public override string Visual => (_vid, _pid) is (0x045E, 0x028E or 0x0719 or 0x028F or 0x0291) ? "xbox360" : "xbox";
     public override PadCaps Caps => _wireless ? WirelessCaps : WiredCaps;
     public override IReadOnlyList<string> Sources => XboxSources;
 
