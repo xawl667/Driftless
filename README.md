@@ -1,140 +1,133 @@
 # Driftless
 
-Driftless est un projet que je développe pour avoir une application Windows qui permet de personnaliser ses manettes PlayStation directement depuis son PC.
+Driftless est une application Windows que j'ai développée pour personnaliser ses manettes directement depuis son PC : la lumière, les touches, les sticks, et quelques actions automatiques pour les jeux.
 
-L'idée est de pouvoir gérer facilement la lumière de sa manette, créer différents profils et ajouter progressivement d'autres fonctionnalités comme le remapping des touches, la gestion des zones mortes, des actions automatiques (anti-inactivité, auto-clic) ou une lumière qui suit la musique et l'écran.
+Elle prend en charge les manettes **PlayStation** (DualShock 4, DualSense), **Xbox**, **Switch Pro** et **8BitDo**, en USB comme en Bluetooth.
 
-Le projet prend en charge les **DualShock 4** et **DualSense**, en USB comme en Bluetooth.
+> Projet indépendant, non affilié à Sony, Microsoft, Nintendo ni 8BitDo.
+> « PlayStation », « DualShock » et « DualSense » sont des marques de Sony ; « Xbox » de Microsoft ;
+> « Nintendo Switch » de Nintendo ; « 8BitDo » de 8BitDo.
 
-> Projet indépendant, non affilié à Sony Interactive Entertainment.  
-> « PlayStation », « DualShock » et « DualSense » sont des marques de Sony.
+## Installation
 
-## Fonctionnalités actuelles (Phase 1)
+1. Télécharger `Driftless-Setup-x.y.z.exe` depuis la page [Releases](https://github.com/xawl667/Driftless/releases).
+2. Lancer l'installateur : il s'installe pour l'utilisateur courant (aucun droit administrateur), crée un raccourci sur le Bureau et dans le menu Démarrer, et se désinstalle depuis **Paramètres → Applications**.
+3. Au premier lancement, Driftless vérifie que le PC a tout ce qu'il faut et propose d'installer ce qui manque en un clic :
 
-Pour cette première phase, je me suis concentré sur la personnalisation de la manette et la gestion des profils.
+| Élément | Rôle |
+|---|---|
+| **ViGEmBus** (requis) | Manette virtuelle : sans lui, le remap, les zones mortes et les actions n'arrivent pas aux jeux. |
+| **HidHide** (recommandé) | Cache la vraie manette aux jeux pour qu'ils n'en voient pas deux. |
+| WebView2 | L'affichage de l'interface (déjà présent sur Windows 11). |
+| Logiciels en conflit | Signale DS4Windows, DSX ou reWASD s'ils sont ouverts (ils bloquent les manettes). |
 
-- Compatibilité DualShock 4 et DualSense (USB et Bluetooth).
-- Gestion de plusieurs manettes en même temps.
-- Personnalisation de la couleur de la lightbar.
-- 8 effets lumineux : fixe, respiration, arc-en-ciel, battement, batterie, flamme, gyrophare et dégradé.
-- Création de profils personnalisés.
-- Possibilité d'avoir un profil différent pour chaque manette.
-- Gestion de la LED joueur sur DualSense.
-- Alerte lorsque la batterie est faible.
-- Vue de la manette avec les touches, les sticks, les gâchettes et le pavé tactile.
-- Application accessible depuis la barre des tâches Windows.
-- Possibilité de lancer automatiquement l'application au démarrage de Windows.
+Les pilotes sont téléchargés depuis leurs publications officielles (github.com/nefarius) et leur signature Windows est vérifiée avant installation. Cet écran se rouvre depuis **Réglages → Installation**.
 
-## Fonctionnalités de la phase 2
+## Manettes compatibles
 
-- **Remap** de chaque touche vers une autre touche de manette, une touche clavier, un clic souris, ou désactivée.
-- **Manette virtuelle** vue par les jeux : Xbox 360 (compatible avec presque tous les jeux PC) ou DualShock 4.
-- **Vibrations** des jeux renvoyées vers la vraie manette.
-- **Zones mortes** par stick (intérieure, extérieure, anti-zone morte, zone ronde ou en croix) et **courbe de réponse**.
+| Manette | Connexion | En plus du remap, des zones mortes et des actions |
+|---|---|---|
+| DualSense (et DualSense Edge) | USB, Bluetooth | Lumière, LED joueur, vibrations, batterie, pavé tactile |
+| DualShock 4 (v1, v2, adaptateur sans fil Sony) | USB, Bluetooth, sans fil | Lumière, vibrations, batterie, pavé tactile |
+| Manettes Xbox (Series X\|S, One, Elite, 360) | USB, Bluetooth, sans fil | Vibrations, batterie |
+| Manettes compatibles Xbox (8BitDo en mode X, PowerA, Logitech…) | USB, sans fil | Vibrations |
+| 8BitDo Ultimate 2C filaire, mode D-input (B) | USB | Palettes L4 / R4 |
+| Manette Switch Pro (et 8BitDo en mode Switch) | USB, Bluetooth | Batterie — *expérimental* |
+
+Chaque manette s'affiche avec son vrai dessin et ses vrais noms de touches (✕ ○ □ △, A B X Y, B A Y X chez Nintendo). La liste complète est aussi dans **Réglages → Manettes compatibles**.
+
+## Fonctionnalités
+
+### Lumière
+- Couleur de la lightbar, 10 effets : fixe, respiration, arc-en-ciel, battement, batterie, flamme, gyrophare, dégradé, **musique** et **Ambilight**.
+- **Musique** : la lumière suit le son du PC (volume, basses / aigus ou rythme), quel que soit le logiciel.
+- **Ambilight** : la lumière prend la couleur dominante de l'écran.
+- LED joueur sur DualSense, alerte de batterie faible, luminosité égale entre les couleurs.
+
+### Touches et sticks
+- **Remap** de chaque touche vers une autre touche de manette, une touche clavier, un clic souris, ou désactivée (y compris les palettes L4 / R4 des 8BitDo).
+- **Manette virtuelle** vue par les jeux : Xbox 360 (reconnue par presque tous les jeux) ou DualShock 4.
+- **Zones mortes** par stick (intérieure, extérieure, anti-zone morte, ronde ou en croix), **courbe de réponse**, zones des gâchettes.
 - **Calibration du drift** : 2,5 s de mesure stick lâché, recentrage automatique et zone morte juste suffisante.
-- Visualisation en direct : position brute de la manette et position envoyée aux jeux.
-- Zones mortes des **gâchettes**, inversion des sticks et de l'axe vertical.
+- Vibrations des jeux renvoyées vers la vraie manette.
+
+### Profils
+- Plusieurs profils, un profil différent par manette.
 - **Profils par jeu** : le profil s'active tout seul quand le jeu associé est au premier plan.
-- Option pour **cacher la vraie manette** aux jeux (HidHide) et éviter les doubles commandes.
 
-## Fonctionnalités de la phase 3
-
-Deux actions automatiques, intégrées directement dans Driftless (code natif, aucun langage de script) et réglables par profil dans l'onglet **Scripts** :
-
+### Actions automatiques
 | Action | Ce qu'elle fait |
 |---|---|
-| **Anti-inactivité** | Dès que tu ne touches plus à rien pendant quelques secondes (5 s par défaut), fait tourner un stick en continu, sans pause, pour ne pas être exclu pour inactivité. S'arrête dès que tu reprends la manette. Stick gauche, droit ou les deux ; amplitude et vitesse réglables. |
-| **Auto-clic** | Clique sur une touche à intervalle régulier (toutes les 0,25 s par défaut), tant que tu la maintiens ou en continu après un appui. La touche se choisit dans la liste ou en appuyant directement dessus sur la manette. |
+| **Anti-inactivité** | Dès que tu ne touches plus à rien, fait tourner un stick pour ne pas être exclu ; s'arrête dès que tu reprends la manette. |
+| **Auto-clic** | Clique sur une touche à intervalle régulier, tant que tu la maintiens ou en continu après un appui. |
 
-- Chaque action peut avoir un raccourci clavier global (ex. Ctrl + Alt + T) pour l'activer ou la couper en plein jeu, même quand Driftless est en arrière-plan.
-- Les touches sont affichées avec leurs symboles (✕ ○ □ △, flèches) plutôt qu'avec des mots.
-
-- Les actions passent par la manette virtuelle : les activer active aussi le remap.
-- Le bloc **« Prêt à fonctionner ? »** vérifie la manette, le remap, et signale si la vraie manette est encore visible
-  (dans ce cas, selon le jeu, il peut l'écouter et ignorer les actions : un clic suffit pour la cacher).
-- Sur la manette à l'écran, ce que les actions envoient au jeu apparaît en orange.
-- Le bouton **« Vérifier que ça marche »** crée une manette virtuelle temporaire et lit ce que Windows transmet
-  réellement aux jeux (XInput). Même test en ligne de commande : `Driftless.exe --selftest rapport.txt`.
-- Les erreurs éventuelles sont écrites dans `%APPDATA%\Driftless\driftless.log`.
-
-> La version précédente utilisait des scripts Lua ; ils ont été remplacés par ces actions natives, plus simples et plus fiables.
-> Les réglages des anciens scripts sont repris automatiquement.
+Chaque action peut avoir un raccourci clavier global. Le bloc « Prêt à fonctionner ? » et le bouton « Vérifier que ça marche » contrôlent ce que les jeux reçoivent vraiment.
 
 Attention : certains jeux en ligne interdisent ce genre d'automatisation. Il appartient à chacun de vérifier leurs règles.
 
-## Fonctionnalités de la phase 4
-
-- **Synchro musicale** (effet *Musique*) : la lightbar suit le son du PC, quel que soit le logiciel (musique, jeu, vidéo).
-  Trois modes : *Volume* (la luminosité suit le volume), *Basses / aigus* (basses dans la première couleur, aigus dans la deuxième)
-  et *Rythme* (nouvelle couleur à chaque battement). Le curseur *Sensibilité* règle la réaction ; le gain est automatique.
-- **Mode Ambilight** : la lightbar prend la couleur dominante de l'écran principal, avec une *Réactivité* réglable.
-  Les jeux en plein écran exclusif peuvent apparaître noirs : le mode « plein écran fenêtré » fonctionne.
-- Le son et l'écran ne sont lus que lorsqu'un profil utilisé a l'un de ces effets (moins de 1 % de processeur).
-- **Mises à jour automatiques** : Driftless vérifie au démarrage puis toutes les 6 h s'il existe une nouvelle version
-  sur GitHub, la télécharge en arrière-plan (taille et empreinte SHA-256 vérifiées) et l'installe d'un clic
-  (*Réglages → Mises à jour*, ou la notification). Les réglages sont conservés. La vérification automatique peut être coupée.
-- **Interface en anglais** : *Réglages → Langue* (Système, Français, English). « Système » suit la langue de Windows.
-  La zone de notification et les messages suivent aussi la langue choisie.
+### Application
+- Interface en **français** et en **anglais**, thème **clair** ou **sombre** (ou celui de Windows).
+- Fond de scène uni, image personnalisée ou fond d'écran du PC.
+- Animation de lancement, fondus entre les écrans ; *Réglages → Réduire les animations* pour les couper.
+- **Mises à jour automatiques** depuis GitHub (taille et empreinte SHA-256 vérifiées), installées d'un clic.
+- Icône dans la zone de notification, lancement avec Windows.
 
 ## Roadmap
 
-Voici les prochaines étapes que je prévois pour le projet.
-
 | Phase | Objectif | État |
 |---|---|---|
-| 1 | Gestion de la lumière, profils, DualShock 4, DualSense et barre des tâches | Terminé |
-| 2 | Remapping des touches, zones mortes, calibration du drift et profils par jeu | Terminé |
+| 1 | Lumière, profils, DualShock 4, DualSense et barre des tâches | Terminé |
+| 2 | Remap des touches, zones mortes, calibration du drift et profils par jeu | Terminé |
 | 3 | Actions automatiques : anti-inactivité et auto-clic | Terminé |
-| 4 | Synchronisation musicale, mode Ambilight, mises à jour automatiques et traduction anglaise | Terminé |
-| 5 | Autres manettes : 8BitDo, Xbox et autres modèles compatibles | À venir |
+| 4 | Synchronisation musicale, Ambilight, mises à jour automatiques et anglais | Terminé |
+| 5 | Xbox, 8BitDo, Switch Pro et nouvelle interface | Terminé |
+| 6 | Vérification au premier lancement, installateur, dessins officiels Xbox / Switch, animation de lancement | Terminé |
 
-## Installation et compilation
+## Compiler le projet
 
-Pour compiler le projet, il faut avoir installé :
+Il faut :
 
 - [.NET 8 SDK](https://dotnet.microsoft.com/download)
 - [Node.js](https://nodejs.org)
-- Le runtime WebView2 (normalement déjà présent sur Windows 11).
+- [Inno Setup 6.7+](https://jrsoftware.org/isinfo.php) pour l'installateur (facultatif : `winget install JRSoftware.InnoSetup`)
 
-Pour utiliser le remap (pas pour compiler) :
-
-- le pilote [ViGEmBus](https://github.com/nefarius/ViGEmBus/releases) (manette virtuelle) ;
-- en option, [HidHide](https://github.com/nefarius/HidHide/releases) pour cacher la vraie manette aux jeux.
-  Driftless s'y ajoute comme application autorisée et ne cache que ses propres manettes ; Windows peut demander une autorisation.
-
-Depuis le dossier du projet, lancer PowerShell :
+Depuis le dossier du projet :
 
 ```powershell
 .\build.ps1
 ```
 
-Cela permet de générer `dist\Driftless.exe`, une version autonome de l'application.
+| Fichier produit | Contenu |
+|---|---|
+| `dist\Driftless.exe` | L'application autonome (un seul fichier) |
+| `dist\Driftless-Setup-x.y.z.exe` | L'installateur, si Inno Setup est présent (`-NoSetup` pour s'en passer) |
 
-Pour lancer directement la version de développement :
-
-```powershell
-.\build.ps1 -Run
-```
-
-Il est également possible de travailler uniquement sur l'interface depuis un navigateur :
+Autres commandes utiles :
 
 ```powershell
-cd ui
-npm run watch
+.\build.ps1 -Run                          # lance la version de développement
+.\dist\Driftless.exe --selftest rapport.txt   # vérifie la manette virtuelle sans interface
+.\dist\Driftless.exe --quit               # ferme proprement l'instance ouverte (utilisé par l'installateur)
 ```
 
-Il faut ensuite servir le contenu de `src/Driftless/wwwroot` (ajouter `?lang=en` à l'adresse pour l'interface en anglais).
+Pour travailler uniquement sur l'interface depuis un navigateur : `cd ui`, `npm run watch`, puis servir `src/Driftless/wwwroot`.
+Un faux cœur remplace alors l'application ; quelques paramètres d'adresse permettent de voir chaque écran :
+`?pad=dualsense|ds4|xbox|xbox360|switchpro|8bitdo`, `?tab=keys`, `?theme=light`, `?lang=en`, `?setup=missing`, `?press=cross,l2`.
+
+Les erreurs éventuelles sont écrites dans `%APPDATA%\Driftless\driftless.log`, les réglages dans `%APPDATA%\Driftless\settings.json`.
 
 ## Publier une nouvelle version
 
-Les mises à jour automatiques lisent la dernière *release* GitHub du dépôt :
-
-1. Changer `<Version>` dans `src/Driftless/Driftless.csproj` (ex. `0.4.1`).
+1. Changer `<Version>` dans `src/Driftless/Driftless.csproj` (ex. `0.5.0`).
 2. Lancer `.\build.ps1`.
-3. Créer une release GitHub avec le tag `v0.4.1` et y joindre le fichier `dist\Driftless.exe` (le nom doit rester `Driftless.exe`).
+3. Créer une release GitHub avec le tag `v0.5.0` et y joindre :
+   - `dist\Driftless-Setup-0.5.0.exe` pour les nouvelles installations ;
+   - `dist\Driftless.exe` pour la mise à jour automatique (le nom doit rester `Driftless.exe`).
 
-Les versions déjà installées la proposeront dans les 6 heures (ou tout de suite avec *Rechercher maintenant*).
+Les versions installées la proposent dans les 6 heures (ou tout de suite avec *Rechercher maintenant*).
 Pour tester sans GitHub, la variable d'environnement `DRIFTLESS_UPDATE_FEED` peut pointer vers un autre fichier JSON au même format.
+
+L'installateur n'est pas signé : Windows affiche « Éditeur inconnu » tant qu'aucun certificat de signature de code n'est utilisé.
 
 ## Traduction
 
@@ -143,36 +136,35 @@ Le français est la langue source. Les textes de l'interface sont traduits dans 
 
 ## Organisation du projet
 
-Voici comment le projet est organisé actuellement :
-
 ```text
 src/Driftless/
-    Core/               Gestion des manettes, HID, éclairage, son, écran, mises à jour et paramètres
-    TrayApp.cs          Gestion de l'icône et de l'application en arrière-plan
+    Core/               Manettes (HID, XInput), remap, éclairage, son, écran, vérification du PC, mises à jour, réglages
+    TrayApp.cs          Icône de notification et application en arrière-plan
     MainForm.cs         Fenêtre principale et communication avec l'interface
 
-ui/                     Interface HTML et visuels SVG des manettes
+ui/
+    public/             Page, styles et dessins SVG des manettes
+    src/                Interface (manette à l'écran, remap, actions, écran de vérification, traductions)
+
+installer/              Script Inno Setup et images de l'assistant d'installation
 tools/make_icon.py      Génération de l'icône de l'application
 ```
 
 L'application utilise **.NET 8, WinForms et WebView2** pour la partie Windows, avec une interface HTML intégrée.
 
-Les paramètres de l'utilisateur sont enregistrés ici :
+## Développé avec
 
-```text
-%APPDATA%\Driftless\settings.json
-```
+Driftless a été conçu et développé avec l'aide de deux assistants IA, **Claude** (Anthropic) et **ChatGPT** (OpenAI), réunis dans ce projet sous le nom de modèle **Astra**.
 
 ## Crédits
 
-Quelques ressources utilisées dans le projet :
-
-- [Gamepad Asset Pack](https://github.com/AL2009man/Gamepad-Asset-Pack) par AL2009man (MIT).
+- [Gamepad Asset Pack](https://github.com/AL2009man/Gamepad-Asset-Pack) par AL2009man (MIT) : dessins DualShock 4, DualSense, Xbox Series, Xbox 360 et Switch Pro.
 - [Lucide](https://lucide.dev) pour les icônes (ISC).
 - [HidSharp](https://www.zer7.com/software/hidsharp) pour la communication avec les périphériques HID (Apache 2.0).
-- [Nefarius.ViGEm.Client](https://github.com/nefarius/ViGEm.NET) pour la manette virtuelle (MIT).
+- [Nefarius.ViGEm.Client](https://github.com/nefarius/ViGEm.NET) pour la manette virtuelle (MIT), [ViGEmBus](https://github.com/nefarius/ViGEmBus) et [HidHide](https://github.com/nefarius/HidHide) par Nefarius.
 - [NAudio](https://github.com/naudio/NAudio) pour la capture du son (MIT).
+- [Inno Setup](https://jrsoftware.org/isinfo.php) pour l'installateur.
 
 Les licences sont conservées dans le projet.
 
-L'ancienne interface 3D est également conservée dans `archive/3d/`, avec ses propres crédits dans le README correspondant.
+L'ancienne interface 3D est conservée dans `archive/3d/`, avec ses propres crédits dans le README correspondant.
