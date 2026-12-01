@@ -23,13 +23,15 @@ const mock = {
         balanceBrightness: true, background: 'black', backgroundDim: 40, backgroundVersion: 0,
         uiTheme: window.__mockTheme ?? 'system', modelOverrides: {}, previewModel: 'ds4',
         virtualPad: false, virtualType: 'xbox360', hideController: false, hiddenByDriftless: [], cloakBefore: null, hotkeys: {},
+        language: 'system', autoUpdate: true,
         profiles: [
-          { id: 'a', name: 'Bleu nuit', h: 221, s: 100, b: 100, h2: 330, s2: 100, effect: 'fixed', speed: 40, playerLed: -1, ...input() },
-          { id: 'b', name: 'Rouge', h: 0, s: 100, b: 100, h2: 330, s2: 100, effect: 'breath', speed: 30, playerLed: -1, ...input() },
+          { id: 'a', name: 'Bleu nuit', h: 221, s: 100, b: 100, h2: 330, s2: 100, effect: 'fixed', musicMode: 'pulse', speed: 40, playerLed: -1, ...input() },
+          { id: 'b', name: 'Rouge', h: 0, s: 100, b: 100, h2: 330, s2: 100, effect: 'breath', musicMode: 'pulse', speed: 30, playerLed: -1, ...input() },
         ],
       };
       emit({ type: 'settings', settings: this.settings });
       emit({ type: 'wallpaper', version: 1, hasImage: false, color: '#000000' });
+      emit({ type: 'update', update: window.__mockUpdate ?? { status: 'uptodate', current: '0.4.0', latest: null, progress: 0, canInstall: true } });
       const tick = () => {
         const p = this.settings.profiles.find(x => x.id === this.settings.activeProfile) ?? this.settings.profiles[0];
         emit({ type: 'state', preview: hsv(p.h, p.s, p.b), pads: window.__mockPads ?? [], virt: window.__mockVirt ?? {

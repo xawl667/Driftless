@@ -16,7 +16,20 @@ static class Program
             return;
         }
 
+        // installeur de mise à jour : remplace l'exe puis relance Driftless (voir Updater.Install)
+        if (args.Contains("--apply-update"))
+        {
+            Core.Updater.ApplyUpdate(args);
+            return;
+        }
+
         using var mutex = new Mutex(true, MutexName, out bool first);
+        // relancé par une mise à jour : on attend que l'ancienne version ait fini de se fermer
+        if (!first && args.Contains("--updated"))
+        {
+            try { first = mutex.WaitOne(TimeSpan.FromSeconds(20)); }
+            catch (AbandonedMutexException) { first = true; }
+        }
         if (!first)
         {
             // déjà lancé : on demande à l'instance existante de se montrer

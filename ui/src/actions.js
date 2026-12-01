@@ -1,4 +1,5 @@
 import { plain } from './glyphs.js';
+import { t, num, pct } from './i18n.js';
 
 // Phase 3 : actions automatiques natives (anti-inactivité, auto-clic) + vérification réelle.
 
@@ -8,21 +9,21 @@ const BUTTONS = [
   ['up', 'Haut'], ['down', 'Bas'], ['left', 'Gauche'], ['right', 'Droite'],
   ['share', 'Share / Create'], ['options', 'Options'], ['ps', 'PS'], ['touchpad', 'Pavé tactile'],
 ];
-const sec = v => (Math.round(v * 100) / 100).toString().replace('.', ',');
+const sec = v => num(v, 2);
 
 export function initActions({ $, getSettings, active, commit, editProfile, send, onMessage }) {
   let pads = [], virt = null, status = null;
 
   // ---------- réglages ----------
-  $('turboButton').innerHTML = BUTTONS.map(([v, l]) => `<option value="${v}">${plain(v, l)}</option>`).join('');
+  $('turboButton').innerHTML = BUTTONS.map(([v, l]) => `<option value="${v}">${plain(v, t(l))}</option>`).join('');
 
   // ---------- choisir la touche en appuyant dessus ----------
   let learning = null; // { until, ignore: Set des touches déjà enfoncées au départ }
   $('turboLearn').onclick = () => {
     const main = pads[0];
-    if (!main) { flash('Branche une manette pour choisir la touche en appuyant dessus.'); return; }
+    if (!main) { flash(t('Branche une manette pour choisir la touche en appuyant dessus.')); return; }
     learning = { until: performance.now() + 8000, ignore: new Set(BUTTONS.map(b => b[0]).filter(n => isDown(main.input, n))) };
-    $('turboLearn').textContent = 'Appuie sur une touche de la manette…';
+    $('turboLearn').textContent = t('Appuie sur une touche de la manette…');
     $('turboLearn').classList.add('listening');
   };
   const isDown = (inp, n) => (n === 'l2' || n === 'r2') ? (inp[n] || 0) > 0.5 : !!inp[n];
@@ -39,7 +40,7 @@ export function initActions({ $, getSettings, active, commit, editProfile, send,
   }
   function stopLearning() {
     learning = null;
-    $('turboLearn').textContent = 'Choisir en appuyant sur la manette';
+    $('turboLearn').textContent = t('Choisir en appuyant sur la manette');
     $('turboLearn').classList.remove('listening');
   }
 
@@ -54,14 +55,14 @@ export function initActions({ $, getSettings, active, commit, editProfile, send,
     if (/^F([1-9]|1\d|2[0-4])$/.test(code)) return code;
     return KEYMAP[code] ?? null;
   }
-  const pretty = combo => combo ? combo.split('+').map(k => k.replace(/^D(\d)$/, '$1').replace(/^NumPad/, 'Pavé num. ')).join(' + ') : 'Aucun';
+  const pretty = combo => combo ? combo.split('+').map(k => k.replace(/^D(\d)$/, '$1').replace(/^NumPad/, t('Pavé num. '))).join(' + ') : t('Aucun');
   let recording = null;
   document.querySelectorAll('.hotkey-btn').forEach(b => {
     b.onclick = () => {
       recording = b.dataset.action;
       send({ type: 'hotkeysPause', on: true });
       document.querySelectorAll('.hotkey-btn').forEach(x => x.classList.toggle('listening', x === b));
-      b.textContent = 'Appuie sur la combinaison… (Échap pour annuler)';
+      b.textContent = t('Appuie sur la combinaison… (Échap pour annuler)');
     };
   });
   document.querySelectorAll('[data-clear]').forEach(b => {
@@ -86,8 +87,8 @@ export function initActions({ $, getSettings, active, commit, editProfile, send,
     if (e.key === 'Escape') { render(); return; }
     const key = keyName(e.code);
     const mods = [e.ctrlKey && 'Ctrl', e.altKey && 'Alt', e.shiftKey && 'Shift', e.metaKey && 'Win'].filter(Boolean);
-    if (!key) { flash('Cette touche ne peut pas servir de raccourci : essaie une lettre, un chiffre ou F1 à F24.'); render(); return; }
-    if (!mods.length && !/^F\d+$/.test(key)) { flash('Ajoute Ctrl, Alt ou Maj (une lettre seule gênerait ta frappe), ou utilise une touche F1 à F24.'); render(); return; }
+    if (!key) { flash(t('Cette touche ne peut pas servir de raccourci : essaie une lettre, un chiffre ou F1 à F24.')); render(); return; }
+    if (!mods.length && !/^F\d+$/.test(key)) { flash(t('Ajoute Ctrl, Alt ou Maj (une lettre seule gênerait ta frappe), ou utilise une touche F1 à F24.')); render(); return; }
     const combo = [...mods, key].join('+');
     const s = getSettings();
     for (const [a, c] of Object.entries(s.hotkeys)) if (c === combo && a !== action) delete s.hotkeys[a]; // un raccourci = une action
@@ -99,7 +100,7 @@ export function initActions({ $, getSettings, active, commit, editProfile, send,
   function enable(kind, on) {
     editProfile(p => { p[kind].enabled = on; });
     const s = getSettings();
-    if (on && !s.virtualPad) { s.virtualPad = true; commit(); flash('Remap activé automatiquement : il est nécessaire pour envoyer les actions au jeu.'); }
+    if (on && !s.virtualPad) { s.virtualPad = true; commit(); flash(t('Remap activé automatiquement : il est nécessaire pour envoyer les actions au jeu.')); }
   }
   $('afkEnabled').onchange = e => enable('antiAfk', e.target.checked);
   $('turboEnabled').onchange = e => enable('turbo', e.target.checked);
@@ -129,16 +130,16 @@ export function initActions({ $, getSettings, active, commit, editProfile, send,
   function renderChecks() {
     const s = getSettings();
     if (!s || !virt) return;
-    check('chkPad', pads.length > 0, pads.length > 0 ? 'Manette branchée' : 'Aucune manette branchée');
-    check('chkRemap', !!s.virtualPad, s.virtualPad ? 'Remap activé : les actions passent par la manette virtuelle' : 'Remap désactivé : les actions ne peuvent pas atteindre le jeu', 'fixRemap');
+    check('chkPad', pads.length > 0, pads.length > 0 ? t('Manette branchée') : t('Aucune manette branchée'));
+    check('chkRemap', !!s.virtualPad, s.virtualPad ? t('Remap activé : les actions passent par la manette virtuelle') : t('Remap désactivé : les actions ne peuvent pas atteindre le jeu'), 'fixRemap');
     const h = virt.hidhide;
     if (!h.installed) {
-      check('chkHide', null, 'HidHide n\'est pas installé : si le jeu écoute ta vraie manette, il ignorera les actions');
+      check('chkHide', null, t('HidHide n\'est pas installé : si le jeu écoute ta vraie manette, il ignorera les actions'));
       $('fixHide').hidden = true;
     } else {
       const hidden = h.hidden > 0 && h.cloaked;
-      check('chkHide', hidden ? true : null, hidden ? 'Vraie manette cachée aux jeux : le jeu n\'écoute que la manette virtuelle'
-        : 'Vraie manette visible : selon le jeu, il peut l\'écouter et ignorer les actions', 'fixHide');
+      check('chkHide', hidden ? true : null, hidden ? t('Vraie manette cachée aux jeux : le jeu n\'écoute que la manette virtuelle')
+        : t('Vraie manette visible : selon le jeu, il peut l\'écouter et ignorer les actions'), 'fixHide');
     }
   }
 
@@ -146,7 +147,7 @@ export function initActions({ $, getSettings, active, commit, editProfile, send,
   $('selfTestBtn').onclick = () => {
     $('selfTestBtn').disabled = true;
     $('selfTestOut').hidden = false;
-    $('selfTestOut').innerHTML = '<div class="st-line">Test en cours (environ 10 s) : une manette virtuelle temporaire est créée…</div>';
+    $('selfTestOut').innerHTML = `<div class="st-line">${t('Test en cours (environ 10 s) : une manette virtuelle temporaire est créée…')}</div>`;
     send({ type: 'selfTest' });
   };
   onMessage(msg => {
@@ -157,7 +158,7 @@ export function initActions({ $, getSettings, active, commit, editProfile, send,
       $('selfTestBtn').disabled = false;
       const ok = msg.lines.every(l => l.ok);
       $('selfTestOut').innerHTML = msg.lines.map(l => `<div class="st-line ${l.ok ? 'ok' : 'bad'}">${l.ok ? '✓' : '✗'} ${escape(l.text)}</div>`).join('')
-        + `<div class="st-result ${ok ? 'ok' : 'bad'}">${ok ? 'Tout fonctionne : ce que tu vois ici, c\'est ce que Windows transmet réellement aux jeux.' : 'Un problème a été détecté (détails ci-dessus).'}</div>`;
+        + `<div class="st-result ${ok ? 'ok' : 'bad'}">${ok ? t('Tout fonctionne : ce que tu vois ici, c\'est ce que Windows transmet réellement aux jeux.') : t('Un problème a été détecté (détails ci-dessus).')}</div>`;
     }
   });
   const escape = s => s.replace(/[&<>]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c]));
@@ -174,26 +175,26 @@ export function initActions({ $, getSettings, active, commit, editProfile, send,
   function render() {
     const p = active();
     if (!p?.antiAfk || !p?.turbo) return;
-    const a = p.antiAfk, t = p.turbo;
+    const a = p.antiAfk, tb = p.turbo;
     const setVal = (id, v) => { const el = $(id); if (document.activeElement !== el) el.value = v; };
     $('afkEnabled').checked = !!a.enabled;
     $('afkCard').classList.toggle('on', !!a.enabled);
     setVal('afkWait', a.wait); $('afkWaitVal').textContent = sec(a.wait) + ' s';
-    setVal('afkAmplitude', Math.round(a.amplitude * 100)); $('afkAmplitudeVal').textContent = Math.round(a.amplitude * 100) + ' %';
-    setVal('afkSpeed', Math.round(a.speed * 10)); $('afkSpeedVal').textContent = sec(a.speed) + ' tour/s';
+    setVal('afkAmplitude', Math.round(a.amplitude * 100)); $('afkAmplitudeVal').textContent = pct(Math.round(a.amplitude * 100));
+    setVal('afkSpeed', Math.round(a.speed * 10)); $('afkSpeedVal').textContent = t('{n} tour/s', { n: sec(a.speed) });
     $('afkLight').checked = !!a.light;
     document.querySelectorAll('#afkStick button').forEach(b => b.classList.toggle('active', b.dataset.v === a.stick));
 
-    $('turboEnabled').checked = !!t.enabled;
-    $('turboCard').classList.toggle('on', !!t.enabled);
-    if (document.activeElement !== $('turboButton')) $('turboButton').value = t.button;
-    setVal('turboInterval', Math.round(t.interval * 100)); $('turboIntervalVal').textContent = sec(t.interval) + ' s';
-    $('turboLight').checked = !!t.light;
+    $('turboEnabled').checked = !!tb.enabled;
+    $('turboCard').classList.toggle('on', !!tb.enabled);
+    if (document.activeElement !== $('turboButton')) $('turboButton').value = tb.button;
+    setVal('turboInterval', Math.round(tb.interval * 100)); $('turboIntervalVal').textContent = sec(tb.interval) + ' s';
+    $('turboLight').checked = !!tb.light;
     for (const b of document.querySelectorAll('.hotkey-btn')) {
       if (b !== document.querySelector('.hotkey-btn.listening')) b.textContent = pretty(getSettings().hotkeys?.[b.dataset.action]);
     }
     document.querySelectorAll('[data-clear]').forEach(b => { b.hidden = !getSettings().hotkeys?.[b.dataset.clear]; });
-    document.querySelectorAll('#turboMode button').forEach(b => b.classList.toggle('active', b.dataset.v === t.mode));
+    document.querySelectorAll('#turboMode button').forEach(b => b.classList.toggle('active', b.dataset.v === tb.mode));
     renderLive();
     renderChecks();
   }
@@ -204,7 +205,7 @@ export function initActions({ $, getSettings, active, commit, editProfile, send,
     const live = (id, on, text, hot) => {
       const el = $(id);
       el.hidden = !on;
-      if (on) { el.textContent = text || 'En attente d\'une manette branchée'; el.className = 'action-live' + (hot ? ' hot' : ''); }
+      if (on) { el.textContent = text || t('En attente d\'une manette branchée'); el.className = 'action-live' + (hot ? ' hot' : ''); }
     };
     live('afkStatus', p.antiAfk.enabled, status?.afk, status?.afkMoving);
     live('turboStatus', p.turbo.enabled, status?.turbo, status?.turboOn);
@@ -212,10 +213,10 @@ export function initActions({ $, getSettings, active, commit, editProfile, send,
       const el = $(a + 'HotkeyError');
       const failed = status?.hotkeyFailed?.[a];
       el.hidden = !failed;
-      el.textContent = failed ? `${pretty(failed)} est déjà utilisé par une autre application : choisis une autre combinaison.` : '';
+      el.textContent = failed ? t('{combo} est déjà utilisé par une autre application : choisis une autre combinaison.', { combo: pretty(failed) }) : '';
     }
     $('actionsError').hidden = !status?.error;
-    $('actionsError').textContent = status?.error ? 'Erreur interne : ' + status.error + ' (détails dans driftless.log)' : '';
+    $('actionsError').textContent = status?.error ? t('Erreur interne : {e} (détails dans driftless.log)', { e: status.error }) : '';
   }
 
   return {

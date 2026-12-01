@@ -14,6 +14,7 @@ public sealed class TrayApp : ApplicationContext
     readonly NotifyIcon _tray;
     readonly SynchronizationContext _ui;
     readonly HotkeyManager _hotkeys;
+    readonly Updater _updater;
     MainForm? _window;
     bool _quitting;
 
@@ -42,7 +43,17 @@ public sealed class TrayApp : ApplicationContext
         BuildMenu();
 
         _pads.Changed += () => _ui.Post(_ => UpdateTrayText(), null);
-        _settings.Changed += () => _ui.Post(_ => _window?.PushSettings(), null);
+        _settings.Changed += () => _ui.Post(_ => { _window?.PushSettings(); UpdateTrayText(); }, null);
+
+        // mises à jour : prévenir une fois quand une nouvelle version est prête, l'installer d'un clic
+        _updater = new Updater(_settings);
+        _updater.Changed += () => _ui.Post(_ => _window?.PushUpdate(), null);
+        _updater.Ready += version => _ui.Post(_ =>
+        {
+            _tray.ShowBalloonTip(6000, Lang.T($"Driftless {version} est prêt", $"Driftless {version} is ready"),
+                Lang.T("Clique ici pour redémarrer Driftless et installer la mise à jour.", "Click here to restart Driftless and install the update."), ToolTipIcon.Info);
+        }, null);
+        _tray.BalloonTipClicked += (_, _) => { if (_updater.State.Status == "ready") InstallUpdate(); };
 
         // une seconde instance demande à afficher la fenêtre
         var showEvent = new EventWaitHandle(false, EventResetMode.AutoReset, Program.ShowEventName);
@@ -56,6 +67,14 @@ public sealed class TrayApp : ApplicationContext
     public LightingEngine Lighting => _lighting;
     public RemapEngine Remap => _remap;
     public HotkeyManager Hotkeys => _hotkeys;
+    public Updater Updater => _updater;
+
+    /// <summary>Remplace l'exe par la version téléchargée, puis redémarre Driftless.</summary>
+    public void InstallUpdate()
+    {
+        bool hidden = _window == null || _window.IsDisposed || !_window.Visible;
+        if (_updater.Install(startHidden: hidden)) Quit(restarting: true);
+    }
 
     /// <summary>Raccourci pressé : bascule l'action dans le profil réellement utilisé (jeu, manette ou profil actif).</summary>
     void ToggleAction(string action)
@@ -71,8 +90,8 @@ public sealed class TrayApp : ApplicationContext
             else if (action == "turbo") on = p.Turbo.Enabled = !p.Turbo.Enabled;
             if (on) st.VirtualPad = true; // sans remap, l'action n'atteindrait pas le jeu
         });
-        var name = action == "antiAfk" ? "Anti-inactivité" : "Auto-clic";
-        _tray.ShowBalloonTip(1500, "Driftless", $"{name} {(on ? "activé" : "désactivé")}", ToolTipIcon.None);
+        var name = action == "antiAfk" ? Lang.T("Anti-inactivité", "Anti-AFK") : Lang.T("Auto-clic", "Auto-click");
+        _tray.ShowBalloonTip(1500, "Driftless", $"{name} {(on ? Lang.T("activé", "on") : Lang.T("désactivé", "off"))}", ToolTipIcon.None);
     }
     public GameWatcher Games => _games;
 
@@ -95,8 +114,9 @@ public sealed class TrayApp : ApplicationContext
         _window!.Hide();
         if (!_settings.Current.TrayHintShown)
         {
-            _tray.ShowBalloonTip(4000, "Driftless tourne toujours",
-                "Tes effets restent actifs. Double-clique sur l'icône pour rouvrir la fenêtre.", ToolTipIcon.Info);
+            _tray.ShowBalloonTip(4000, Lang.T("Driftless tourne toujours", "Driftless is still running"),
+                Lang.T("Tes effets restent actifs. Double-clique sur l'icône pour rouvrir la fenêtre.",
+                       "Your effects stay on. Double-click the icon to reopen the window."), ToolTipIcon.Info);
             _settings.Update(s => s.TrayHintShown = true);
         }
     }
@@ -105,7 +125,9 @@ public sealed class TrayApp : ApplicationContext
     {
         var menu = _tray.ContextMenuStrip!;
         menu.Items.Clear();
-        menu.Items.Add("Ouvrir Driftless", null, (_, _) => ShowWindow()).Font = new Font(menu.Font, FontStyle.Bold);
+        menu.Items.Add(Lang.T("Ouvrir Driftless", "Open Driftless"), null, (_, _) => ShowWindow()).Font = new Font(menu.Font, FontStyle.Bold);
+        if (_updater?.State is { Status: "ready" } up)
+            menu.Items.Add(Lang.T($"Installer la version {up.Latest}", $"Install version {up.Latest}"), null, (_, _) => InstallUpdate());
         menu.Items.Add(new ToolStripSeparator());
 
         var s = _settings.Current;
@@ -118,14 +140,14 @@ public sealed class TrayApp : ApplicationContext
         }
         menu.Items.Add(new ToolStripSeparator());
 
-        var remap = new ToolStripMenuItem("Remap (manette virtuelle)") { Checked = s.VirtualPad };
+        var remap = new ToolStripMenuItem(Lang.T("Remap (manette virtuelle)", "Remap (virtual controller)")) { Checked = s.VirtualPad };
         remap.Click += (_, _) => _settings.Update(x => x.VirtualPad = !x.VirtualPad);
         menu.Items.Add(remap);
 
-        var autostart = new ToolStripMenuItem("Lancer avec Windows") { Checked = s.StartWithWindows };
+        var autostart = new ToolStripMenuItem(Lang.T("Lancer avec Windows", "Start with Windows")) { Checked = s.StartWithWindows };
         autostart.Click += (_, _) => SetStartWithWindows(!_settings.Current.StartWithWindows);
         menu.Items.Add(autostart);
-        menu.Items.Add("Quitter", null, (_, _) => Quit());
+        menu.Items.Add(Lang.T("Quitter", "Quit"), null, (_, _) => Quit());
     }
 
     public void SetStartWithWindows(bool on)
@@ -137,29 +159,36 @@ public sealed class TrayApp : ApplicationContext
     void UpdateTrayText()
     {
         var pads = _pads.Pads;
-        var text = pads.Count == 0 ? "Driftless — aucune manette"
+        var text = pads.Count == 0 ? Lang.T("Driftless — aucune manette", "Driftless — no controller")
             : "Driftless — " + string.Join(", ", pads.Select(p => (p.Kind == "ds4" ? "DS4" : "DualSense") + (p.Bluetooth ? " BT" : " USB")));
         _tray.Text = text.Length > 63 ? text[..63] : text;
     }
 
-    public void Quit()
+    public void Quit() => Quit(restarting: false);
+
+    void Quit(bool restarting)
     {
         if (_quitting) return;
         _quitting = true;
 
         // la manette virtuelle disparaît avec Driftless : si la vraie est cachée, les jeux ne verraient plus rien
-        if (_settings.Current.HiddenByDriftless.Count > 0)
+        // (inutile pour une mise à jour : la nouvelle version recrée la manette virtuelle aussitôt)
+        if (!restarting && _settings.Current.HiddenByDriftless.Count > 0)
         {
-            var answer = MessageBox.Show(
+            var answer = MessageBox.Show(Lang.T(
                 "Driftless va se fermer et la manette virtuelle avec lui.\n\n" +
                 "Ta vraie manette est cachée aux jeux (HidHide). La rendre visible maintenant ?\n" +
                 "Elle sera de nouveau cachée au prochain lancement de Driftless.",
+                "Driftless is closing, and the virtual controller with it.\n\n" +
+                "Your real controller is hidden from games (HidHide). Make it visible now?\n" +
+                "It will be hidden again the next time Driftless starts."),
                 "Driftless", MessageBoxButtons.YesNo, MessageBoxIcon.Question, MessageBoxDefaultButton.Button1);
             if (answer == DialogResult.Yes) _remap.SyncHiding(forceUnhide: true);
         }
 
         _settings.SaveNow();
         _hotkeys.Dispose();
+        _updater.Dispose();
         _remap.Dispose();
         _games.Dispose();
         _lighting.Dispose();

@@ -1,4 +1,5 @@
 import { iconHtml, plain } from './glyphs.js';
+import { t, num, pct } from './i18n.js';
 
 // Phase 2 : remap des touches, sticks (zones mortes, drift), gâchettes, jeux associés aux profils.
 
@@ -49,23 +50,25 @@ export function initRemap({ $, getSettings, active, commit, editProfile, send, o
     if (!s || !virt) return;
     const type = s.virtualType === 'ds4' ? 'DualShock 4' : 'Xbox 360';
     let text = '', cls = '';
-    if (!s.virtualPad) text = 'Désactivé : les jeux voient ta vraie manette, sans remap ni zones mortes.';
-    else if (virt.status === 'missing') { text = 'Pilote ViGEmBus introuvable. Installe-le depuis github.com/nefarius/ViGEmBus puis relance Driftless.'; cls = 'err'; }
-    else if (virt.status === 'error') { text = 'Erreur de la manette virtuelle : ' + (virt.error ?? 'inconnue'); cls = 'err'; }
-    else if (virt.count > 0) { text = `Actif : les jeux voient une manette ${type}.`; cls = 'ok'; }
-    else text = 'En attente d\'une manette branchée…';
+    if (!s.virtualPad) text = t('Désactivé : les jeux voient ta vraie manette, sans remap ni zones mortes.');
+    else if (virt.status === 'missing') { text = t('Pilote ViGEmBus introuvable. Installe-le depuis github.com/nefarius/ViGEmBus puis relance Driftless.'); cls = 'err'; }
+    else if (virt.status === 'error') { text = t('Erreur de la manette virtuelle : {e}', { e: virt.error ?? t('inconnue') }); cls = 'err'; }
+    else if (virt.count > 0) { text = t('Actif : les jeux voient une manette {type}.', { type }); cls = 'ok'; }
+    else text = t('En attente d\'une manette branchée…');
     setStatus('vStatus', text, cls);
 
     const h = virt.hidhide;
     $('hideController').disabled = !h.installed;
     let ht = '', hc = '';
-    if (!h.installed) ht = 'HidHide n\'est pas installé : certains jeux verront deux manettes.';
-    else if (h.busy) ht = 'Application des réglages HidHide…';
-    else if (s.hideController && !s.virtualPad) ht = 'S\'activera avec le remap.';
-    else if (s.hideController && h.hidden > 0 && h.cloaked) { ht = 'Ta vraie manette est cachée aux jeux.'; hc = 'ok'; }
-    else if (s.hideController) ht = 'En attente d\'une manette branchée…';
+    if (!h.installed) ht = t('HidHide n\'est pas installé : certains jeux verront deux manettes.');
+    else if (h.busy) ht = t('Application des réglages HidHide…');
+    else if (s.hideController && !s.virtualPad) ht = t('S\'activera avec le remap.');
+    else if (s.hideController && h.hidden > 0 && h.cloaked) { ht = t('Ta vraie manette est cachée aux jeux.'); hc = 'ok'; }
+    else if (s.hideController) ht = t('En attente d\'une manette branchée…');
     if (h.installed && h.others > 0 && (s.hideController || h.cloaked)) {
-      ht += (ht ? ' ' : '') + `${h.others} autre${h.others > 1 ? 's' : ''} appareil${h.others > 1 ? 's' : ''} déjà réglé${h.others > 1 ? 's' : ''} dans HidHide ${h.others > 1 ? 'sont' : 'est'} aussi caché${h.others > 1 ? 's' : ''} tant que le masquage est actif.`;
+      ht += (ht ? ' ' : '') + (h.others > 1
+        ? t('{n} autres appareils déjà réglés dans HidHide sont aussi cachés tant que le masquage est actif.', { n: h.others })
+        : t('1 autre appareil déjà réglé dans HidHide est aussi caché tant que le masquage est actif.'));
       if (!hc) hc = 'warn';
     }
     setStatus('hideStatus', ht, hc);
@@ -75,7 +78,7 @@ export function initRemap({ $, getSettings, active, commit, editProfile, send, o
     if (virt.game) {
       const prof = s.profiles.find(p => p.id === virt.gameProfile);
       ga.hidden = false;
-      ga.textContent = `Jeu détecté : ${virt.game} → profil « ${prof?.name ?? '?'} »`;
+      ga.textContent = t('Jeu détecté : {game} → profil « {name} »', { game: virt.game, name: prof?.name ?? '?' });
     } else ga.hidden = true;
   }
 
@@ -89,8 +92,8 @@ export function initRemap({ $, getSettings, active, commit, editProfile, send, o
   onMessage(msg => {
     if (msg.type === 'hidhide' && !msg.payload.ok) {
       setStatus('hideStatus', msg.payload.action === 'hide'
-        ? 'Le masquage n\'a pas pu être appliqué (autorisation refusée ?). Ta manette reste visible.'
-        : 'Impossible de rendre la manette visible. Réessaie, ou ouvre « HidHide Configuration Client ».', 'err');
+        ? t('Le masquage n\'a pas pu être appliqué (autorisation refusée ?). Ta manette reste visible.')
+        : t('Impossible de rendre la manette visible. Réessaie, ou ouvre « HidHide Configuration Client ».'), 'err');
       if (msg.payload.action === 'hide') { getSettings().hideController = false; commit(); }
     }
     if (msg.type === 'calibrated') onCalibrated(msg.payload);
@@ -102,10 +105,10 @@ export function initRemap({ $, getSettings, active, commit, editProfile, send, o
     const s = getSettings();
     const xbox = s.virtualType !== 'ds4';
     const opt = (v, l) => `<option value="${v}"${v === selected ? ' selected' : ''}>${escapeHtml(l)}</option>`;
-    return `<optgroup label="Manette">${PAD_TARGETS.map(k => opt('pad:' + k, plain(k, LABEL[k].split(' · ')[0]) + (xbox && XBOX[k] && !'↑↓←→'.includes(XBOX[k]) ? `  (${XBOX[k]})` : ''))).join('')}
-      ${opt('none', 'Désactivée')}</optgroup>
-      <optgroup label="Clavier">${KEYS.map(([vk, l]) => opt('key:' + vk, l)).join('')}</optgroup>
-      <optgroup label="Souris">${MOUSE.map(([v, l]) => opt(v, l)).join('')}</optgroup>`;
+    return `<optgroup label="${t('Manette')}">${PAD_TARGETS.map(k => opt('pad:' + k, plain(k, t(LABEL[k]).split(' · ')[0]) + (xbox && XBOX[k] && !'↑↓←→'.includes(XBOX[k]) ? `  (${XBOX[k]})` : ''))).join('')}
+      ${opt('none', t('Désactivée'))}</optgroup>
+      <optgroup label="${t('Clavier')}">${KEYS.map(([vk, l]) => opt('key:' + vk, t(l))).join('')}</optgroup>
+      <optgroup label="${t('Souris')}">${MOUSE.map(([v, l]) => opt(v, t(l))).join('')}</optgroup>`;
   }
 
   let mapKey = '';
@@ -121,7 +124,7 @@ export function initRemap({ $, getSettings, active, commit, editProfile, send, o
       const target = p.mapping[src] ?? 'pad:' + src;
       const row = document.createElement('label');
       row.className = 'map-row' + (p.mapping[src] ? ' changed' : '');
-      row.innerHTML = `<i class="press-dot" data-src="${src}"></i><span class="map-src">${iconHtml(src, label)}</span><select>${targetOptions(target)}</select>`;
+      row.innerHTML = `<i class="press-dot" data-src="${src}"></i><span class="map-src">${iconHtml(src, t(label))}</span><select>${targetOptions(target)}</select>`;
       row.querySelector('select').onchange = e => editProfile(pr => {
         if (e.target.value === 'pad:' + src) delete pr.mapping[src];
         else pr.mapping[src] = e.target.value;
@@ -133,37 +136,37 @@ export function initRemap({ $, getSettings, active, commit, editProfile, send, o
 
   // ---------- sticks ----------
   const SLIDERS = [
-    ['inner', 'Zone morte', 0, 50, v => v + ' %', 100],
-    ['outer', 'Zone extérieure', 50, 100, v => v + ' %', 100],
-    ['anti', 'Anti-zone morte', 0, 50, v => v + ' %', 100],
-    ['curve', 'Courbe de réponse', 30, 300, v => (v === 100 ? 'linéaire' : v < 100 ? 'plus nerveuse' : 'plus précise') + ` · ${(v / 100).toFixed(1)}`, 100],
+    ['inner', 'Zone morte', 0, 50, v => pct(v), 100],
+    ['outer', 'Zone extérieure', 50, 100, v => pct(v), 100],
+    ['anti', 'Anti-zone morte', 0, 50, v => pct(v), 100],
+    ['curve', 'Courbe de réponse', 30, 300, v => t(v === 100 ? 'linéaire' : v < 100 ? 'plus nerveuse' : 'plus précise') + ` · ${num(v / 100, 1)}`, 100],
   ];
 
   function buildSticks() {
     const box = $('stickPanels');
     box.innerHTML = '';
-    for (const [stick, title] of [['left', 'Stick gauche'], ['right', 'Stick droit']]) {
+    for (const [stick, title] of [['left', t('Stick gauche')], ['right', t('Stick droit')]]) {
       const prop = stick === 'left' ? 'leftStick' : 'rightStick';
       const sec = document.createElement('div');
       sec.className = 'section stick-panel';
       sec.innerHTML = `
-        <div class="eyebrow">${title} <span class="profile-actions"><button data-act="cal">Calibrer le drift</button><button data-act="reset">Réinitialiser</button></span></div>
+        <div class="eyebrow">${title} <span class="profile-actions"><button data-act="cal">${t('Calibrer le drift')}</button><button data-act="reset">${t('Réinitialiser')}</button></span></div>
         <div class="stick-row">
           <canvas width="300" height="300" data-stick="${stick}"></canvas>
           <div class="stick-readout">
-            <div><i class="lg raw"></i>Manette <b data-v="raw">–</b></div>
-            <div><i class="lg out"></i>Envoyé <b data-v="out">–</b></div>
+            <div><i class="lg raw"></i>${t('Manette')} <b data-v="raw">–</b></div>
+            <div><i class="lg out"></i>${t('Envoyé')} <b data-v="out">–</b></div>
             <div class="muted" data-v="center"></div>
           </div>
         </div>
         <div class="cal-msg" data-v="cal" hidden></div>
         <div class="sliders">${SLIDERS.map(([k, l, min, max]) => `
-          <label><span class="eyebrow">${l} <b data-val="${k}"></b></span><input type="range" min="${min}" max="${max}" data-k="${k}"></label>`).join('')}
+          <label><span class="eyebrow">${t(l)} <b data-val="${k}"></b></span><input type="range" min="${min}" max="${max}" data-k="${k}"></label>`).join('')}
         </div>
         <div class="segmented shape" style="margin-top:12px">
-          <button data-shape="radial">Zone ronde</button><button data-shape="axial">Zone en croix</button>
+          <button data-shape="radial">${t('Zone ronde')}</button><button data-shape="axial">${t('Zone en croix')}</button>
         </div>
-        <label class="toggle" style="margin-top:12px"><input type="checkbox" data-k="invertY"><i></i><span>Inverser l'axe vertical</span></label>`;
+        <label class="toggle" style="margin-top:12px"><input type="checkbox" data-k="invertY"><i></i><span>${t('Inverser l\'axe vertical')}</span></label>`;
       sec.querySelectorAll('input[type=range]').forEach(r => {
         r.oninput = () => editProfile(p => { p[prop][r.dataset.k] = +r.value / 100; });
       });
@@ -183,10 +186,10 @@ export function initRemap({ $, getSettings, active, commit, editProfile, send, o
       row.className = 'trigger-panel';
       row.dataset.trigger = name;
       row.innerHTML = `
-        <div class="trigger-head"><b>${title}</b><div class="trigger-bar"><i class="raw"></i><i class="out"></i></div><span data-v="pct">0 %</span></div>
+        <div class="trigger-head"><b>${title}</b><div class="trigger-bar"><i class="raw"></i><i class="out"></i></div><span data-v="pct">${pct(0)}</span></div>
         <div class="sliders two">
-          <label><span class="eyebrow">Zone morte <b data-val="inner"></b></span><input type="range" min="0" max="50" data-k="inner"></label>
-          <label><span class="eyebrow">Zone extérieure <b data-val="outer"></b></span><input type="range" min="50" max="100" data-k="outer"></label>
+          <label><span class="eyebrow">${t('Zone morte')} <b data-val="inner"></b></span><input type="range" min="0" max="50" data-k="inner"></label>
+          <label><span class="eyebrow">${t('Zone extérieure')} <b data-val="outer"></b></span><input type="range" min="50" max="100" data-k="outer"></label>
         </div>`;
       row.querySelectorAll('input[type=range]').forEach(r => {
         r.oninput = () => editProfile(p => { p[prop][r.dataset.k] = +r.value / 100; });
@@ -210,14 +213,14 @@ export function initRemap({ $, getSettings, active, commit, editProfile, send, o
       sec.querySelector('[data-k=invertY]').checked = !!st.invertY;
       sec.querySelectorAll('[data-shape]').forEach(b => b.classList.toggle('active', b.dataset.shape === st.shape));
       const drift = Math.hypot(st.centerX, st.centerY);
-      sec.querySelector('[data-v=center]').textContent = drift > 0.001 ? `Recentrage du drift : ${(drift * 100).toFixed(1)} %` : 'Pas de recentrage';
+      sec.querySelector('[data-v=center]').textContent = drift > 0.001 ? t('Recentrage du drift : {v}', { v: pct(num(drift * 100, 1)) }) : t('Pas de recentrage');
     });
     document.querySelectorAll('.trigger-panel').forEach(row => {
-      const t = p[row.dataset.trigger === 'l2' ? 'l2Trigger' : 'r2Trigger'] ?? TRIGGER_DEFAULT;
+      const trig = p[row.dataset.trigger === 'l2' ? 'l2Trigger' : 'r2Trigger'] ?? TRIGGER_DEFAULT;
       row.querySelectorAll('input[type=range]').forEach(r => {
-        const v = Math.round(t[r.dataset.k] * 100);
+        const v = Math.round(trig[r.dataset.k] * 100);
         setVal(r, v);
-        row.querySelector(`[data-val="${r.dataset.k}"]`).textContent = v + ' %';
+        row.querySelector(`[data-val="${r.dataset.k}"]`).textContent = pct(v);
       });
     });
     $('swapSticks').checked = !!p.swapSticks;
@@ -266,7 +269,7 @@ export function initRemap({ $, getSettings, active, commit, editProfile, send, o
       const out = main.output ? main.output[row.dataset.trigger] || 0 : 0;
       row.querySelector('.raw').style.width = (raw * 100).toFixed(1) + '%';
       row.querySelector('.out').style.width = (out * 100).toFixed(1) + '%';
-      row.querySelector('[data-v=pct]').textContent = Math.round(out * 100) + ' %';
+      row.querySelector('[data-v=pct]').textContent = pct(Math.round(out * 100));
     });
   }
   const fmt = v => (v >= 0 ? '+' : '') + (v * 100).toFixed(0);
@@ -275,8 +278,8 @@ export function initRemap({ $, getSettings, active, commit, editProfile, send, o
     const msg = sec.querySelector('[data-v=cal]');
     msg.hidden = false;
     msg.className = 'cal-msg';
-    if (!pads.length) { msg.textContent = 'Branche une manette d\'abord.'; msg.classList.add('err'); return; }
-    msg.textContent = 'Lâche complètement le stick… mesure en cours (2,5 s)';
+    if (!pads.length) { msg.textContent = t('Branche une manette d\'abord.'); msg.classList.add('err'); return; }
+    msg.textContent = t('Lâche complètement le stick… mesure en cours (2,5 s)');
     calibrating[stick] = performance.now() + 2500;
     send({ type: 'calibrate', stick });
   }
@@ -289,7 +292,7 @@ export function initRemap({ $, getSettings, active, commit, editProfile, send, o
     msg.hidden = false;
     msg.className = 'cal-msg ' + (r.ok ? 'ok' : 'err');
     msg.textContent = r.ok
-      ? `Drift mesuré : ${String(r.drift).replace('.', ',')} % · recentré, zone morte réglée à ${r.inner} %`
+      ? t('Drift mesuré : {drift} · recentré, zone morte réglée à {inner}', { drift: pct(num(r.drift, 1)), inner: pct(r.inner) })
       : r.reason;
   }
 
@@ -300,9 +303,9 @@ export function initRemap({ $, getSettings, active, commit, editProfile, send, o
     const key = p.id + p.games.join();
     if (box.dataset.key === key) return;
     box.dataset.key = key;
-    box.innerHTML = `<span class="games-label">Jeux</span>` +
-      p.games.map(g => `<span class="game-chip">${escapeHtml(g)}<button data-game="${escapeHtml(g)}" title="Retirer">×</button></span>`).join('') +
-      `<button class="link-btn" id="addGame">+ Associer un jeu</button>`;
+    box.innerHTML = `<span class="games-label">${t('Jeux')}</span>` +
+      p.games.map(g => `<span class="game-chip">${escapeHtml(g)}<button data-game="${escapeHtml(g)}" title="${t('Retirer')}">×</button></span>`).join('') +
+      `<button class="link-btn" id="addGame">${t('+ Associer un jeu')}</button>`;
     box.querySelectorAll('[data-game]').forEach(b => {
       b.onclick = () => editProfile(pr => { pr.games = pr.games.filter(g => g !== b.dataset.game); });
     });
@@ -310,14 +313,14 @@ export function initRemap({ $, getSettings, active, commit, editProfile, send, o
   }
 
   function openApps() {
-    $('appList').innerHTML = '<div class="effect-hint">Recherche des applications ouvertes…</div>';
+    $('appList').innerHTML = `<div class="effect-hint">${t('Recherche des applications ouvertes…')}</div>`;
     $('appInput').value = '';
     $('appsDialog').showModal();
     send({ type: 'listApps' });
   }
   function fillApps(apps) {
     const list = $('appList');
-    list.innerHTML = apps.length ? '' : '<div class="effect-hint">Aucune application avec une fenêtre ouverte.</div>';
+    list.innerHTML = apps.length ? '' : `<div class="effect-hint">${t('Aucune application avec une fenêtre ouverte.')}</div>`;
     for (const a of apps) {
       const b = document.createElement('button');
       b.type = 'button';

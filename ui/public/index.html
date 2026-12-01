@@ -84,13 +84,13 @@
         </div>
       </div>
 
-      <div class="section">
+      <div class="section" id="swatchesRow">
         <div class="swatches" id="swatches"></div>
       </div>
 
-      <div class="section sliders">
-        <label><span class="eyebrow">Teinte</span><input type="range" id="hue" min="0" max="360"></label>
-        <label><span class="eyebrow">Saturation</span><input type="range" id="sat" min="0" max="100"></label>
+      <div class="section sliders" id="hsvRow">
+        <label id="hueRow"><span class="eyebrow">Teinte</span><input type="range" id="hue" min="0" max="360"></label>
+        <label id="satRow"><span class="eyebrow">Saturation</span><input type="range" id="sat" min="0" max="100"></label>
         <label><span class="eyebrow">Luminosité <b id="briVal"></b></span><input type="range" id="bri" min="0" max="100"></label>
       </div>
 
@@ -105,9 +105,16 @@
           <button data-effect="candle">Flamme</button>
           <button data-effect="police">Gyrophare</button>
           <button data-effect="gradient">Dégradé</button>
+          <button data-effect="music">Musique</button>
+          <button data-effect="ambilight">Ambilight</button>
         </div>
         <div class="effect-hint" id="effectHint"></div>
-        <label class="row-slider" id="speedRow"><span class="eyebrow">Vitesse</span><input type="range" id="speed" min="1" max="100"></label>
+        <div class="segmented music-mode" id="musicMode">
+          <button data-mm="pulse">Volume</button>
+          <button data-mm="spectrum">Basses / aigus</button>
+          <button data-mm="beat">Rythme</button>
+        </div>
+        <label class="row-slider" id="speedRow"><span class="eyebrow" id="speedLabel">Vitesse</span><input type="range" id="speed" min="1" max="100"></label>
         <div id="color2Row" class="sliders color2">
           <label><span class="eyebrow">Deuxième couleur <i class="mini-swatch" id="swatch2"></i></span><input type="range" id="hue2" min="0" max="360"></label>
           <label><span class="eyebrow">Saturation 2</span><input type="range" id="sat2" min="0" max="100"></label>
@@ -229,6 +236,15 @@
       </div>
 
       <div class="section">
+        <div class="eyebrow">Langue</div>
+        <div class="segmented" id="language">
+          <button data-lang="system">Système</button>
+          <button data-lang="fr" data-no-i18n>Français</button>
+          <button data-lang="en" data-no-i18n>English</button>
+        </div>
+      </div>
+
+      <div class="section">
         <div class="eyebrow">Fond de la scène</div>
         <div class="segmented" id="bgMode">
           <button data-bg="black">Noir uni</button>
@@ -250,17 +266,31 @@
         <label class="toggle"><input type="checkbox" id="balanceBrightness"><i></i><span>Luminosité égale entre les couleurs<small>Atténue le vert, le jaune et le blanc pour qu'ils ne paraissent pas plus forts que le bleu ou le rouge</small></span></label>
       </div>
 
+      <div class="section card">
+        <div class="eyebrow">Mises à jour</div>
+        <div class="update-row">
+          <span class="update-version" id="updVersion"></span>
+          <button class="btn-ghost" id="updCheck">Rechercher maintenant</button>
+        </div>
+        <div class="status-line flush" id="updStatus" hidden></div>
+        <div class="update-progress" id="updProgress" hidden><i></i></div>
+        <div class="update-actions" id="updActions" hidden>
+          <button class="btn-primary" id="updInstall">Redémarrer et mettre à jour</button>
+          <button class="link-btn" id="updNotes">Voir les nouveautés</button>
+        </div>
+        <label class="toggle" style="margin-top:12px"><input type="checkbox" id="autoUpdate"><i></i><span>Rechercher automatiquement<small>Au démarrage puis toutes les 6 heures. La nouvelle version se télécharge en arrière-plan et ne s'installe que quand tu cliques.</small></span></label>
+      </div>
+
       <div class="section roadmap">
         <div class="eyebrow">Bientôt dans Driftless</div>
         <ul>
-          <li>Synchro musique et mode ambilight</li>
-          <li>Raccourcis globaux et mises à jour automatiques</li>
+          <li>Autres manettes : 8BitDo, Xbox et autres modèles compatibles</li>
         </ul>
       </div>
       <div class="footer-actions">
         <button class="btn-ghost danger" id="quit">Quitter Driftless</button>
       </div>
-      <div class="version">Driftless 0.3 · phase 3<br>Visuels des manettes : Gamepad Asset Pack par AL2009man (MIT)<br>Icônes Lucide (ISC)</div>
+      <div class="version"><span id="appVersion" data-no-i18n>Driftless</span><br>Visuels des manettes : Gamepad Asset Pack par AL2009man (MIT)<br>Icônes Lucide (ISC)</div>
     </div>
   </aside>
 

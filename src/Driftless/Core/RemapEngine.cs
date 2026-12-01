@@ -193,14 +193,14 @@ public sealed class RemapEngine : IDisposable
 
         if (cal.Samples.Count < 20)
         {
-            Notify?.Invoke("calibrated", new { ok = false, stick = cal.Stick, reason = "Pas assez de mesures, réessaie." });
+            Notify?.Invoke("calibrated", new { ok = false, stick = cal.Stick, reason = Lang.T("Pas assez de mesures, réessaie.", "Not enough readings, try again.") });
             return;
         }
         double cx = cal.Samples.Average(p => p.X), cy = cal.Samples.Average(p => p.Y);
         double spread = cal.Samples.Max(p => Math.Sqrt((p.X - cx) * (p.X - cx) + (p.Y - cy) * (p.Y - cy)));
         if (spread > 0.25 || Math.Sqrt(cx * cx + cy * cy) > 0.3)
         {
-            Notify?.Invoke("calibrated", new { ok = false, stick = cal.Stick, reason = "Le stick a bougé : lâche-le complètement et recommence." });
+            Notify?.Invoke("calibrated", new { ok = false, stick = cal.Stick, reason = Lang.T("Le stick a bougé : lâche-le complètement et recommence.", "The stick moved: let go of it completely and try again.") });
             return;
         }
         double inner = Math.Clamp(spread * 1.3 + 0.03, 0.03, 0.35);

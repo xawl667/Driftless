@@ -1,4 +1,5 @@
 // Icônes PlayStation (✕ ○ □ △ et flèches) à la place des mots « Croix », « Rond »…
+import { t } from './i18n.js';
 
 const COLORS = { cross: '#7aa7ff', circle: '#ff6b6b', square: '#f08ad6', triangle: '#46d3a5' };
 const SHAPES = {
@@ -16,9 +17,9 @@ const NAMES = { cross: 'Croix', circle: 'Rond', square: 'Carré', triangle: 'Tri
 /** Icône colorée (HTML) pour une touche ; sinon le libellé fourni. */
 export function iconHtml(name, fallback = '') {
   if (SHAPES[name]) {
-    return `<svg class="ps-ico" viewBox="0 0 20 20" style="color:${COLORS[name]}" role="img" aria-label="${NAMES[name]}">${SHAPES[name]}</svg>`;
+    return `<svg class="ps-ico" viewBox="0 0 20 20" style="color:${COLORS[name]}" role="img" aria-label="${t(NAMES[name])}">${SHAPES[name]}</svg>`;
   }
-  if (TEXT[name]) return `<span class="ps-arrow" aria-label="${NAMES[name]}">${TEXT[name]}</span>`;
+  if (TEXT[name]) return `<span class="ps-arrow" aria-label="${t(NAMES[name])}">${TEXT[name]}</span>`;
   return fallback.replace(/[&<>]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c]));
 }
 

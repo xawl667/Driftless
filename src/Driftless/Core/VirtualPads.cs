@@ -36,7 +36,7 @@ public sealed class VirtualPads : IDisposable
         }
         catch (Nefarius.ViGEm.Client.Exceptions.VigemBusNotFoundException)
         {
-            Status = "missing"; Error = "Pilote ViGEmBus introuvable";
+            Status = "missing"; Error = Lang.T("Pilote ViGEmBus introuvable", "ViGEmBus driver not found");
         }
         catch (Exception ex)
         {

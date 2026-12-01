@@ -17,6 +17,7 @@ public sealed class MainForm : Form
     readonly WebView2 _web = new() { Dock = DockStyle.Fill, DefaultBackgroundColor = Color.FromArgb(7, 8, 12) };
     readonly System.Windows.Forms.Timer _stateTimer = new() { Interval = 16 };
     bool _ready;
+    string? _langScript;   // script qui donne la langue à l'interface avant ses propres scripts
 
     public MainForm(TrayApp app)
     {
@@ -88,8 +89,9 @@ public sealed class MainForm : Form
         }
         catch (Exception ex)
         {
-            MessageBox.Show(this,
-                "Impossible de démarrer l'affichage (WebView2).\n\nInstalle « Microsoft Edge WebView2 Runtime » puis relance Driftless.\n\n" + ex.Message,
+            MessageBox.Show(this, Lang.T(
+                "Impossible de démarrer l'affichage (WebView2).\n\nInstalle « Microsoft Edge WebView2 Runtime » puis relance Driftless.\n\n",
+                "Could not start the display (WebView2).\n\nInstall \"Microsoft Edge WebView2 Runtime\" then restart Driftless.\n\n") + ex.Message,
                 "Driftless", MessageBoxButtons.OK, MessageBoxIcon.Error);
             return;
         }
@@ -104,6 +106,7 @@ public sealed class MainForm : Form
         core.WebResourceRequested += ServeEmbedded;
         core.NewWindowRequested += (_, a) => a.Handled = true;
         core.WebMessageReceived += OnMessage;
+        _langScript = await core.AddScriptToExecuteOnDocumentCreatedAsync(LangScript());
         core.Navigate(Host + "index.html");
     }
 
@@ -111,6 +114,21 @@ public sealed class MainForm : Form
     {
         base.OnVisibleChanged(e);
         _stateTimer.Enabled = Visible && _ready;
+        _app.Lighting.PreviewWanted = Visible; // fenêtre cachée : l'aperçu seul ne doit pas lancer la capture du son ou de l'écran
+    }
+
+    static string LangScript() => $"window.__lang = '{Lang.Code}'; window.__version = '{Updater.CurrentText}';";
+
+    /// <summary>Langue changée : l'interface est rechargée dans la nouvelle langue (les réglages sont déjà enregistrés).</summary>
+    async void ReloadInterface()
+    {
+        var core = _web.CoreWebView2;
+        if (core == null) return;
+        _ready = false;
+        _stateTimer.Enabled = false;
+        if (_langScript != null) core.RemoveScriptToExecuteOnDocumentCreated(_langScript);
+        _langScript = await core.AddScriptToExecuteOnDocumentCreatedAsync(LangScript());
+        core.Reload();
     }
 
     // ---------- fichiers de l'interface (embarqués dans l'exe) ----------
@@ -188,6 +206,7 @@ public sealed class MainForm : Form
                 _ready = true;
                 PushSettings();
                 PushWallpaper();
+                PushUpdate();
                 PushState();
                 _stateTimer.Enabled = Visible;
                 break;
@@ -201,8 +220,24 @@ public sealed class MainForm : Form
                 // tenu à jour par le cœur uniquement : l'interface ne doit jamais l'écraser
                 next.HiddenByDriftless = current.HiddenByDriftless.ToList();
                 next.CloakBefore = current.CloakBefore;
+                var lang = Lang.Code;
                 _app.Settings.Replace(next);
                 if (autostartChanged) Autostart.Apply(next.StartWithWindows);
+                if (Lang.Code != lang) BeginInvokeSafe(ReloadInterface);
+                break;
+
+            case "checkUpdate":
+                _ = _app.Updater.CheckAsync();
+                break;
+
+            case "installUpdate":
+                _app.InstallUpdate();
+                break;
+
+            case "openReleasePage":
+                // seule l'adresse donnée par GitHub est ouverte, jamais une adresse venant de la page
+                if (_app.Updater.State.Url is { } url && url.StartsWith("https://github.com/", StringComparison.OrdinalIgnoreCase))
+                    System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(url) { UseShellExecute = true });
                 break;
 
             case "setBackground":
@@ -267,6 +302,12 @@ public sealed class MainForm : Form
             _app.Settings.Update(s => { s.Background = "image"; s.BackgroundVersion++; });
         }
         catch { }
+    }
+
+    public void PushUpdate()
+    {
+        if (!_ready || IsDisposed) return;
+        Post(new { type = "update", update = _app.Updater.State });
     }
 
     public void PushSettings()

@@ -21,8 +21,10 @@ public sealed class Profile
     /// <summary>Deuxième couleur (dégradé, gyrophare).</summary>
     public double H2 { get; set; } = 330;
     public double S2 { get; set; } = 100;
-    /// <summary>fixed | breath | rainbow | pulse | battery | candle | police | gradient</summary>
+    /// <summary>fixed | breath | rainbow | pulse | battery | candle | police | gradient | music | ambilight</summary>
     public string Effect { get; set; } = "fixed";
+    /// <summary>Synchro musicale : pulse (luminosité = volume) | spectrum (basses / aigus) | beat (couleur change sur le rythme)</summary>
+    public string MusicMode { get; set; } = "pulse";
     public int Speed { get; set; } = 40;
     /// <summary>LED joueur DualSense : -1 auto (selon l'ordre de connexion), 0 éteint, 1-4 joueur, 5 toutes.</summary>
     public int PlayerLed { get; set; } = -1;
@@ -135,6 +137,12 @@ public sealed class AppSettings
     /// <summary>État du masquage HidHide avant que Driftless l'active (restauré à la désactivation).</summary>
     public bool? CloakBefore { get; set; }
 
+    // ---------- phase 4 ----------
+    /// <summary>Langue : system (celle de Windows) | fr | en</summary>
+    public string Language { get; set; } = "system";
+    /// <summary>Recherche et télécharge les nouvelles versions automatiquement (l'installation reste sur un clic).</summary>
+    public bool AutoUpdate { get; set; } = true;
+
     /// <summary>Raccourcis clavier globaux : action (« antiAfk », « turbo ») -> combinaison (« Ctrl+Alt+A »).</summary>
     public Dictionary<string, string> Hotkeys { get; set; } = [];
 
@@ -155,10 +163,10 @@ public sealed class AppSettings
         {
             Profiles =
             [
-                new Profile { Name = "Bleu nuit", H = 221, S = 100, B = 100 },
-                new Profile { Name = "Rouge", H = 0, S = 100, B = 100, Effect = "breath", Speed = 30 },
-                new Profile { Name = "Arc-en-ciel", H = 0, S = 100, B = 100, Effect = "rainbow", Speed = 25 },
-                new Profile { Name = "Batterie", H = 120, S = 100, B = 100, Effect = "battery" },
+                new Profile { Name = Lang.T("Bleu nuit", "Midnight blue"), H = 221, S = 100, B = 100 },
+                new Profile { Name = Lang.T("Rouge", "Red"), H = 0, S = 100, B = 100, Effect = "breath", Speed = 30 },
+                new Profile { Name = Lang.T("Arc-en-ciel", "Rainbow"), H = 0, S = 100, B = 100, Effect = "rainbow", Speed = 25 },
+                new Profile { Name = Lang.T("Batterie", "Battery"), H = 120, S = 100, B = 100, Effect = "battery" },
             ],
         };
         s.ActiveProfile = s.Profiles[0].Id;
@@ -171,11 +179,12 @@ public sealed class AppSettings
         if (Profiles.Count == 0) Profiles = CreateDefault().Profiles;
         foreach (var p in Profiles)
         {
-            p.Name = string.IsNullOrWhiteSpace(p.Name) ? "Profil" : p.Name.Trim()[..Math.Min(p.Name.Trim().Length, 40)];
+            p.Name = string.IsNullOrWhiteSpace(p.Name) ? Lang.T("Profil", "Profile") : p.Name.Trim()[..Math.Min(p.Name.Trim().Length, 40)];
             p.H = ((p.H % 360) + 360) % 360; p.H2 = ((p.H2 % 360) + 360) % 360;
             p.S = Math.Clamp(p.S, 0, 100); p.S2 = Math.Clamp(p.S2, 0, 100); p.B = Math.Clamp(p.B, 0, 100);
             p.Speed = Math.Clamp(p.Speed, 1, 100);
             p.PlayerLed = Math.Clamp(p.PlayerLed, -1, 5);
+            if (p.MusicMode is not ("pulse" or "spectrum" or "beat")) p.MusicMode = "pulse";
             if (string.IsNullOrEmpty(p.Id)) p.Id = Guid.NewGuid().ToString("N")[..8];
             p.NormalizeInput();
         }
@@ -189,6 +198,7 @@ public sealed class AppSettings
         if (Profiles.All(p => p.Id != ActiveProfile)) ActiveProfile = Profiles[0].Id;
         if (Background is not ("black" or "image" or "wallpaper")) Background = "black";
         if (UiTheme is not ("system" or "dark" or "light")) UiTheme = "system";
+        if (Language is not ("system" or "fr" or "en")) Language = "system";
         if (PreviewModel is not ("ds4" or "dualsense")) PreviewModel = "ds4";
         foreach (var k in ModelOverrides.Where(m => m.Value is not ("ds4" or "dualsense")).Select(m => m.Key).ToList())
             ModelOverrides.Remove(k);
@@ -219,6 +229,7 @@ public sealed class SettingsStore
     public SettingsStore()
     {
         _current = Load();
+        Lang.Apply(_current.Language);
     }
 
     public AppSettings Current { get { lock (_lock) return _current; } }
@@ -230,7 +241,8 @@ public sealed class SettingsStore
             if (File.Exists(FilePath))
             {
                 var s = JsonSerializer.Deserialize<AppSettings>(File.ReadAllText(FilePath), Json);
-                if (s != null) { s.Normalize(); return s; }
+                // les noms par défaut (« Profil ») dépendent de la langue choisie
+                if (s != null) { Lang.Apply(s.Language); s.Normalize(); return s; }
             }
         }
         catch { /* fichier abîmé : on repart des valeurs par défaut */ }
@@ -239,6 +251,7 @@ public sealed class SettingsStore
 
     public void Replace(AppSettings next)
     {
+        Lang.Apply(next.Language);
         next.Normalize();
         lock (_lock) _current = next;
         Save();
@@ -250,6 +263,7 @@ public sealed class SettingsStore
         lock (_lock)
         {
             change(_current);
+            Lang.Apply(_current.Language);
             _current.Normalize();
         }
         Save();

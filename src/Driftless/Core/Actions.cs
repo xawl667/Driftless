@@ -79,7 +79,7 @@ public sealed class ActionEngine
         ["cross"] = "✕", ["circle"] = "○", ["square"] = "□", ["triangle"] = "△",
         ["up"] = "↑", ["down"] = "↓", ["left"] = "←", ["right"] = "→",
         ["l1"] = "L1", ["r1"] = "R1", ["l2"] = "L2", ["r2"] = "R2", ["l3"] = "L3", ["r3"] = "R3",
-        ["share"] = "Share", ["options"] = "Options", ["ps"] = "PS", ["touchpad"] = "Pavé tactile",
+        ["share"] = "Share", ["options"] = "Options", ["ps"] = "PS", ["touchpad"] = "touchpad",
     };
 
     static bool Down(InputState s, string name) => name switch
@@ -89,7 +89,7 @@ public sealed class ActionEngine
         _ => Mapper.IsPressed(s, name),
     };
 
-    static string Sec(double v) => v.ToString("0.##", System.Globalization.CultureInfo.GetCultureInfo("fr-FR"));
+    static string Sec(double v) => v.ToString("0.##", Lang.Culture);
 
     /// <summary>Applique les actions du profil. <paramref name="output"/> (déjà remappé) est modifié sur place.</summary>
     public void Process(IActionTarget pad, InputState input, OutputState output, Profile profile)
@@ -117,6 +117,7 @@ public sealed class ActionEngine
             st.PrevTurboDown = down;
 
             var name = Names.GetValueOrDefault(tb.Button, tb.Button);
+            if (name == "touchpad") name = Lang.T("Pavé tactile", "Touchpad");
             if (st.TurboOn)
             {
                 // moitié de l'intervalle enfoncée, moitié relâchée : le jeu voit des clics bien distincts
@@ -126,11 +127,13 @@ public sealed class ActionEngine
                 else if (press) output.Buttons.Add(tb.Button);
                 else output.Buttons.Remove(tb.Button);
                 if (tb.Light) pad.SetScriptLight(new Rgb(255, 110, 0), 0.1);
-                st.Turbo = $"Actif sur {name} · un clic toutes les {Sec(tb.Interval)} s";
+                st.Turbo = Lang.T($"Actif sur {name} · un clic toutes les {Sec(tb.Interval)} s", $"Running on {name} · one click every {Sec(tb.Interval)} s");
             }
             else
             {
-                st.Turbo = tb.Mode == "toggle" ? $"Prêt · appuie sur {name} pour démarrer" : $"Prêt · maintiens {name} pour cliquer en continu";
+                st.Turbo = tb.Mode == "toggle"
+                    ? Lang.T($"Prêt · appuie sur {name} pour démarrer", $"Ready · press {name} to start")
+                    : Lang.T($"Prêt · maintiens {name} pour cliquer en continu", $"Ready · hold {name} to click repeatedly");
             }
         }
         else { st.TurboOn = false; st.Turbo = ""; }
@@ -142,7 +145,8 @@ public sealed class ActionEngine
             if (idle < afk.Wait)
             {
                 st.AfkMoving = false;
-                st.Afk = $"En veille · démarre après {Sec(afk.Wait)} s sans action (encore {Math.Ceiling(afk.Wait - idle)} s)";
+                st.Afk = Lang.T($"En veille · démarre après {Sec(afk.Wait)} s sans action (encore {Math.Ceiling(afk.Wait - idle)} s)",
+                                 $"Standing by · starts after {Sec(afk.Wait)} s idle ({Math.Ceiling(afk.Wait - idle)} s left)");
             }
             else
             {
@@ -155,9 +159,9 @@ public sealed class ActionEngine
                 st.AfkMoving = true;
                 st.Afk = afk.Stick switch
                 {
-                    "both" => "Mouvement continu des deux sticks",
-                    "right" => "Mouvement continu du stick droit",
-                    _ => "Mouvement continu du stick gauche",
+                    "both" => Lang.T("Mouvement continu des deux sticks", "Moving both sticks continuously"),
+                    "right" => Lang.T("Mouvement continu du stick droit", "Moving the right stick continuously"),
+                    _ => Lang.T("Mouvement continu du stick gauche", "Moving the left stick continuously"),
                 };
             }
         }

@@ -48,8 +48,8 @@ public static class SelfTest
                 Frame(idle, new InputState());
                 idx = Enumerable.Range(0, 4).FirstOrDefault(i => !before.Contains(i) && XInput.Get(i, out _), -1);
             }
-            Add(idx >= 0, idx >= 0 ? $"Manette virtuelle créée : Windows la voit comme manette n°{idx + 1}"
-                                   : "La manette virtuelle n'apparaît pas dans Windows (4 manettes déjà branchées ?)");
+            Add(idx >= 0, idx >= 0 ? Lang.T($"Manette virtuelle créée : Windows la voit comme manette n°{idx + 1}", $"Virtual controller created: Windows sees it as controller #{idx + 1}")
+                                   : Lang.T("La manette virtuelle n'apparaît pas dans Windows (4 manettes déjà branchées ?)", "The virtual controller does not show up in Windows (4 controllers already connected?)"));
             if (idx < 0) return lines;
 
             // auto-clic : ✕ maintenue 2 s, un clic toutes les 0,25 s
@@ -65,7 +65,8 @@ public static class SelfTest
                 last = a;
                 Thread.Sleep(4);
             }
-            Add(clicks is >= 7 and <= 9, $"Auto-clic : en maintenant ✕ 2 s, le jeu reçoit {clicks} clics (attendu : 8, un toutes les 0,25 s)");
+            Add(clicks is >= 7 and <= 9, Lang.T($"Auto-clic : en maintenant ✕ 2 s, le jeu reçoit {clicks} clics (attendu : 8, un toutes les 0,25 s)",
+                                                 $"Auto-click: holding ✕ for 2 s, the game gets {clicks} clicks (expected: 8, one every 0.25 s)"));
 
             // anti-inactivité : 2 s sans rien toucher, puis mouvement continu
             var afk = new Profile { AntiAfk = new AntiAfkSettings { Enabled = true, Wait = 2, Stick = "left", Amplitude = 0.4, Speed = 1, Light = false } };
@@ -83,13 +84,13 @@ public static class SelfTest
                 Thread.Sleep(4);
             }
             Add(startedAt is > 1.7 and < 2.5, startedAt < 0
-                ? "Anti-inactivité : le stick n'a pas bougé"
-                : $"Anti-inactivité : réglé sur 2 s, le stick commence à bouger après {startedAt:0.0} s");
-            Add(samples > 50 && moving == samples, $"Anti-inactivité : puis bouge sans arrêt ({moving}/{samples} lectures en mouvement)");
+                ? Lang.T("Anti-inactivité : le stick n'a pas bougé", "Anti-AFK: the stick did not move")
+                : Lang.T($"Anti-inactivité : réglé sur 2 s, le stick commence à bouger après {startedAt:0.0} s", $"Anti-AFK: set to 2 s, the stick starts moving after {startedAt.ToString("0.0", Lang.Culture)} s"));
+            Add(samples > 50 && moving == samples, Lang.T($"Anti-inactivité : puis bouge sans arrêt ({moving}/{samples} lectures en mouvement)", $"Anti-AFK: then keeps moving ({moving}/{samples} readings in motion)"));
         }
         catch (Exception ex)
         {
-            Add(false, "Erreur pendant le test : " + ex.Message);
+            Add(false, Lang.T("Erreur pendant le test : ", "Error during the test: ") + ex.Message);
             Diag.Error("auto-test", ex);
         }
         finally
@@ -109,11 +110,12 @@ public static class SelfTest
         }
         catch (Nefarius.ViGEm.Client.Exceptions.VigemBusNotFoundException)
         {
-            why = "Le pilote ViGEmBus n'est pas installé : impossible de créer une manette virtuelle (github.com/nefarius/ViGEmBus).";
+            why = Lang.T("Le pilote ViGEmBus n'est pas installé : impossible de créer une manette virtuelle (github.com/nefarius/ViGEmBus).",
+                         "The ViGEmBus driver is not installed: a virtual controller cannot be created (github.com/nefarius/ViGEmBus).");
         }
         catch (Exception ex)
         {
-            why = "Manette virtuelle indisponible : " + ex.Message;
+            why = Lang.T("Manette virtuelle indisponible : ", "Virtual controller unavailable: ") + ex.Message;
         }
         return false;
     }

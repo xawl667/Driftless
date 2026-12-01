@@ -1,3 +1,4 @@
+import { t, pct } from './i18n.js';
 import { createPadView } from './pad2d.js';
 import { send, onMessage } from './bridge.js';
 import { initRemap } from './remap.js';
@@ -21,6 +22,13 @@ const EFFECT_HINTS = {
   candle: 'Scintille comme une flamme. Essaie un orange.',
   police: 'Flashs alternés entre les deux couleurs.',
   gradient: 'Glisse en douceur entre les deux couleurs.',
+  music: 'Suit le son du PC (musique, jeu, vidéo), quel que soit le logiciel.',
+  ambilight: 'Reprend la couleur dominante de l\'écran principal. Les jeux en plein écran exclusif peuvent rester noirs : préfère le mode « plein écran fenêtré ».',
+};
+const MUSIC_HINTS = {
+  pulse: 'La luminosité suit le volume.',
+  spectrum: 'Basses dans la première couleur, aigus dans la deuxième.',
+  beat: 'Change de couleur à chaque battement.',
 };
 const MODEL_NAMES = { ds4: 'DualShock 4', dualsense: 'DualSense' };
 const CONNECTIONS = {
@@ -29,7 +37,7 @@ const CONNECTIONS = {
   wireless: { label: 'Sans fil', icon: iconWifi },
   connected: { label: 'Connectée', icon: iconCheck },
 };
-const TOGGLES = ['startWithWindows', 'closeToTray', 'lowBatteryAlert', 'balanceBrightness'];
+const TOGGLES = ['startWithWindows', 'closeToTray', 'lowBatteryAlert', 'balanceBrightness', 'autoUpdate'];
 
 // ---------- couleurs ----------
 function hsvToRgb(h, s, v) {
@@ -49,7 +57,7 @@ const css = rgb => `rgb(${rgb.join(',')})`;
 const escapeHtml = s => s.replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const connectionHtml = c => {
   const info = CONNECTIONS[c] ?? CONNECTIONS.connected;
-  return `<span class="conn-icon">${info.icon}</span>${info.label}`;
+  return `<span class="conn-icon">${info.icon}</span>${t(info.label)}`;
 };
 
 // ---------- manette 2D (vue de face fixe) ----------
@@ -124,7 +132,7 @@ function renderHome(force = false) {
   $('homeTitle').hidden = !main;
   document.querySelectorAll('#picker .model-card').forEach(b => b.classList.toggle('active', b.dataset.model === settings.previewModel));
   if (main) {
-    $('padName').textContent = MODEL_NAMES[main.model] ?? 'Manette';
+    $('padName').textContent = MODEL_NAMES[main.model] ?? t('Manette');
     $('padConn').innerHTML = connectionHtml(main.connection);
     const override = settings.modelOverrides[main.key] ?? '';
     $('modelOverride').hidden = !overrideOpen;
@@ -167,16 +175,16 @@ function renderPads(force = false) {
     const bat = p.input.battery;
     row.innerHTML = `
       <i class="pad-led" style="color:${css(p.color)}"></i>
-      <div class="pad-name">${MODEL_NAMES[p.model] ?? 'Manette'}<span class="conn">${connectionHtml(p.connection)}</span>${pads.length > 1 ? `<span class="tag">J${p.slot + 1}</span>` : ''}</div>
-      <div class="pad-meta">${bat == null ? 'Batterie…' : `
+      <div class="pad-name">${MODEL_NAMES[p.model] ?? t('Manette')}<span class="conn">${connectionHtml(p.connection)}</span>${pads.length > 1 ? `<span class="tag">${t('J{n}', { n: p.slot + 1 })}</span>` : ''}</div>
+      <div class="pad-meta">${bat == null ? t('Batterie…') : `
         <div class="battery-track"><div class="battery-fill ${bat <= 20 && !p.input.charging ? 'low' : ''}" style="width:${bat}%"></div></div>
-        ${p.input.charging ? (bat >= 100 ? 'Chargée' : `${bat} % · en charge`) : `${bat} %`}`}
+        ${p.input.charging ? (bat >= 100 ? t('Chargée') : t('{n} · en charge', { n: pct(bat) })) : pct(bat)}`}
       </div>`;
     const select = document.createElement('select');
     select.className = 'pad-profile';
-    select.title = 'Profil de cette manette';
+    select.title = t('Profil de cette manette');
     const assigned = settings.assignments[p.key];
-    select.innerHTML = `<option value="">Profil actif (${escapeHtml(active().name)})</option>` +
+    select.innerHTML = `<option value="">${t('Profil actif ({name})', { name: escapeHtml(active().name) })}</option>` +
       settings.profiles.map(pr => `<option value="${pr.id}" ${assigned === pr.id ? 'selected' : ''}>${escapeHtml(pr.name)}</option>`).join('');
     select.onchange = () => {
       if (select.value) settings.assignments[p.key] = select.value; else delete settings.assignments[p.key];
@@ -201,7 +209,7 @@ for (const hex of PRESETS) {
   swatches.appendChild(b);
 }
 const custom = document.createElement('label');
-custom.className = 'sw custom'; custom.title = 'Couleur personnalisée';
+custom.className = 'sw custom'; custom.title = t('Couleur personnalisée');
 custom.innerHTML = '<input type="color">';
 custom.querySelector('input').addEventListener('input', e => editProfile(p => Object.assign(p, hexToHsv(e.target.value))));
 swatches.appendChild(custom);
@@ -217,6 +225,9 @@ document.querySelectorAll('#effects button').forEach(b => {
 });
 document.querySelectorAll('#leds button').forEach(b => {
   b.onclick = () => editProfile(p => { p.playerLed = +b.dataset.led; });
+});
+document.querySelectorAll('#musicMode button').forEach(b => {
+  b.onclick = () => editProfile(p => { p.musicMode = b.dataset.mm; });
 });
 
 $('hex').addEventListener('input', e => {
@@ -256,7 +267,7 @@ async function ask(title, value) {
 $('dialogInput').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); $('dialog').close('ok'); } });
 
 async function addProfile() {
-  const name = await ask('Nouveau profil', `Profil ${settings.profiles.length + 1}`);
+  const name = await ask(t('Nouveau profil'), t('Profil {n}', { n: settings.profiles.length + 1 }));
   if (!name) return;
   // copie complète : le nouveau profil ne doit pas partager le remap ou les sticks du profil d'origine
   const p = { ...structuredClone(active()), id: Math.random().toString(36).slice(2, 10), name, games: [] };
@@ -265,7 +276,7 @@ async function addProfile() {
   commit();
 }
 $('renameProfile').onclick = async () => {
-  const name = await ask('Renommer le profil', active().name);
+  const name = await ask(t('Renommer le profil'), active().name);
   if (name) editProfile(p => { p.name = name; });
 };
 $('deleteProfile').onclick = () => {
@@ -278,6 +289,43 @@ $('deleteProfile').onclick = () => {
 };
 
 $('quit').onclick = () => send({ type: 'quit' });
+
+// ---------- langue (le cœur recharge l'interface dans la nouvelle langue) ----------
+document.querySelectorAll('#language button').forEach(b => {
+  b.onclick = () => { settings.language = b.dataset.lang; commit(); };
+});
+
+// ---------- mises à jour ----------
+let update = null;
+$('appVersion').textContent = 'Driftless ' + (window.__version ?? '');
+$('updCheck').onclick = () => send({ type: 'checkUpdate' });
+$('updInstall').onclick = () => { $('updInstall').disabled = true; send({ type: 'installUpdate' }); };
+$('updNotes').onclick = () => send({ type: 'openReleasePage' });
+function renderUpdate() {
+  if (!update) return;
+  const u = update;
+  $('updVersion').textContent = t('Version installée : {v}', { v: u.current });
+  $('updCheck').disabled = u.status === 'checking' || u.status === 'downloading';
+  const texts = {
+    checking: [t('Recherche en cours…'), ''],
+    uptodate: [u.latest ? t('Tu as la dernière version.') : t('Tu as la dernière version (aucune version publiée pour l\'instant).'), 'ok'],
+    downloading: [t('Téléchargement de la version {v}… {p}', { v: u.latest, p: pct(u.progress) }), ''],
+    ready: [t('La version {v} est prête à être installée. Driftless redémarre en quelques secondes, tes réglages sont gardés.', { v: u.latest }), 'ok'],
+    available: [t('La version {v} est disponible. La mise à jour automatique ne fonctionne qu\'avec Driftless.exe (pas en développement).', { v: u.latest }), 'warn'],
+    error: [u.error || t('La recherche de mise à jour a échoué.'), 'err'],
+  };
+  const [text, cls] = texts[u.status] ?? ['', ''];
+  $('updStatus').textContent = text;
+  $('updStatus').className = 'status-line flush' + (cls ? ' ' + cls : '');
+  $('updStatus').hidden = !text;
+  $('updProgress').hidden = u.status !== 'downloading';
+  $('updProgress').firstElementChild.style.width = (u.progress || 0) + '%';
+  $('updActions').hidden = !(u.status === 'ready' || u.status === 'available');
+  $('updInstall').hidden = u.status !== 'ready' || !u.canInstall;
+  $('updInstall').disabled = false;
+  $('updNotes').hidden = !u.url;
+}
+onMessage(msg => { if (msg.type === 'update') { update = msg.update; renderUpdate(); } });
 
 // ---------- thème de l'interface (indépendant du fond de la scène) ----------
 const systemDark = matchMedia('(prefers-color-scheme: dark)');
@@ -308,7 +356,7 @@ $('bgFile').onchange = e => {
   const file = e.target.files[0];
   e.target.value = '';
   if (!file) return;
-  if (file.size > 25 * 1024 * 1024) return alert('Image trop lourde (25 Mo maximum).');
+  if (file.size > 25 * 1024 * 1024) return alert(t('Image trop lourde (25 Mo maximum).'));
   const reader = new FileReader();
   reader.onload = () => send({ type: 'setBackground', dataUrl: reader.result });
   reader.readAsDataURL(file);
@@ -336,9 +384,9 @@ function renderBackground() {
   $('bgControls').hidden = mode !== 'image';
   $('bgDimRow').hidden = !hasPicture;
   $('bgDimRange').value = settings.backgroundDim;
-  $('bgDimVal').textContent = settings.backgroundDim + ' %';
+  $('bgDimVal').textContent = pct(settings.backgroundDim);
   $('bgHint').textContent = mode === 'wallpaper'
-    ? (wallpaper.hasImage ? 'Suit ton fond d\'écran Windows, et se met à jour quand il change.' : 'Ton bureau utilise une couleur unie : elle est reprise ici.')
+    ? (wallpaper.hasImage ? t('Suit ton fond d\'écran Windows, et se met à jour quand il change.') : t('Ton bureau utilise une couleur unie : elle est reprise ici.'))
     : '';
 }
 
@@ -364,7 +412,7 @@ function renderControls() {
       prof.appendChild(b);
     }
     const add = document.createElement('button');
-    add.className = 'chip add'; add.textContent = '+ Nouveau'; add.onclick = addProfile;
+    add.className = 'chip add'; add.textContent = t('+ Nouveau'); add.onclick = addProfile;
     prof.appendChild(add);
     $('deleteProfile').hidden = settings.profiles.length <= 1;
   }
@@ -373,7 +421,7 @@ function renderControls() {
   const setVal = (id, v) => { const el = $(id); if (document.activeElement !== el) el.value = v; };
   setVal('hue', p.h); setVal('sat', p.s); setVal('bri', p.b); setVal('speed', p.speed);
   setVal('hue2', p.h2); setVal('sat2', p.s2);
-  $('briVal').textContent = Math.round(p.b) + ' %';
+  $('briVal').textContent = pct(Math.round(p.b));
   const root = document.documentElement.style;
   root.setProperty('--h', p.h); root.setProperty('--h2', p.h2);
   $('swatch2').style.background = css(hsvToRgb(p.h2, p.s2, 100));
@@ -383,11 +431,21 @@ function renderControls() {
   document.querySelectorAll('.sw[data-hex]').forEach(el => el.classList.toggle('sel', el.dataset.hex === cur && p.effect !== 'rainbow'));
   document.querySelectorAll('#effects button').forEach(b => b.classList.toggle('active', b.dataset.effect === p.effect));
   document.querySelectorAll('#leds button').forEach(b => b.classList.toggle('active', +b.dataset.led === p.playerLed));
-  $('effectHint').textContent = EFFECT_HINTS[p.effect] ?? '';
+  const music = p.effect === 'music', ambi = p.effect === 'ambilight';
+  $('effectHint').textContent = [EFFECT_HINTS[p.effect], music ? MUSIC_HINTS[p.musicMode] : ''].filter(Boolean).map(h => t(h)).join(' ');
   $('speedRow').hidden = p.effect === 'fixed' || p.effect === 'battery';
-  $('color2Row').hidden = !(p.effect === 'police' || p.effect === 'gradient');
+  $('speedLabel').textContent = t(music ? 'Sensibilité' : ambi ? 'Réactivité' : 'Vitesse');
+  $('musicMode').hidden = !music;
+  document.querySelectorAll('#musicMode button').forEach(b => b.classList.toggle('active', b.dataset.mm === p.musicMode));
+  $('color2Row').hidden = !(p.effect === 'police' || p.effect === 'gradient' || (music && p.musicMode === 'spectrum'));
+  // Ambilight : la couleur vient de l'écran, seule la luminosité reste réglable
+  $('swatchesRow').hidden = ambi;
+  $('hueRow').hidden = ambi; $('satRow').hidden = ambi;
+  // Rythme : la teinte change toute seule, seule la saturation compte
+  $('hueRow').hidden ||= music && p.musicMode === 'beat';
 
   for (const id of TOGGLES) $(id).checked = !!settings[id];
+  document.querySelectorAll('#language button').forEach(b => b.classList.toggle('active', b.dataset.lang === (settings.language ?? 'system')));
   remap.render();
   actions.render();
   applyTheme();
