@@ -102,12 +102,15 @@ public static class Mapper
         "cross", "circle", "square", "triangle",
         "up", "down", "left", "right",
         "l1", "r1", "l2", "r2", "l3", "r3",
-        "share", "options", "ps", "touchpad", "mic",
+        "share", "options", "ps", "touchpad", "mic", "l4", "r4",
     ];
+
+    /// <summary>Commandes que la manette virtuelle sait recevoir (ni micro ni boutons supplémentaires).</summary>
+    public static readonly string[] Targets = Sources.Where(s => s is not ("mic" or "l4" or "r4")).ToArray();
 
     public static bool IsValidTarget(string t) =>
         t == "none"
-        || (t.StartsWith("pad:") && Sources.Contains(t[4..]))
+        || (t.StartsWith("pad:") && Targets.Contains(t[4..]))
         || (t.StartsWith("key:") && int.TryParse(t[4..], out var vk) && vk is > 0 and < 256)
         || t is "mouse:left" or "mouse:right" or "mouse:middle";
 
@@ -133,7 +136,7 @@ public static class Mapper
             if (target == "pad:l2") o.L2 = Math.Max(o.L2, value);
             else if (target == "pad:r2") o.R2 = Math.Max(o.R2, value);
             else if (!pressed || target == "none") continue;
-            else if (target.StartsWith("pad:")) o.Buttons.Add(target[4..]);
+            else if (target.StartsWith("pad:")) { if (Targets.Contains(target[4..])) o.Buttons.Add(target[4..]); }
             else o.Keys.Add(target);
         }
         return o;
@@ -147,6 +150,7 @@ public static class Mapper
         "up" => s.Up, "down" => s.Down, "left" => s.Left, "right" => s.Right,
         "l1" => s.L1, "r1" => s.R1, "l3" => s.L3, "r3" => s.R3,
         "share" => s.Share, "options" => s.Options, "ps" => s.Ps, "touchpad" => s.Touchpad, "mic" => s.Mic,
+        "l4" => s.L4, "r4" => s.R4,
         _ => false,
     };
 }

@@ -4,28 +4,39 @@ using Microsoft.Win32.SafeHandles;
 
 namespace Driftless.Core;
 
-/// <summary>Base commune DS4 / DualSense : ouverture HID, lecture en continu, écriture des rapports de sortie.</summary>
+/// <summary>
+/// Base commune de toutes les manettes : état d'entrée, envoi aux abonnés (remap, actions), battement de cœur,
+/// lumière et vibrations. La façon de lire et d'écrire dépend du type : HID (<see cref="HidController"/>)
+/// ou XInput (<see cref="XInputPad"/>).
+/// </summary>
 public abstract class Controller : IDisposable, IActionTarget
 {
-    protected readonly HidDevice Device;
-    protected HidStream? Stream;
-
     public string Id { get; }
     /// <summary>Identifiant stable (numéro de série / adresse MAC) pour retrouver le profil attribué.</summary>
     public string Key { get; }
     public bool Bluetooth { get; }
-    /// <summary>usb | bluetooth | wireless (adaptateur sans fil Sony) | connected (type inconnu)</summary>
+    /// <summary>usb | bluetooth | wireless (adaptateur sans fil) | connected (type inconnu)</summary>
     public string Connection { get; }
     public abstract string Kind { get; }
+    /// <summary>Nom affiché (« DualShock 4 », « 8BitDo Ultimate 2C »…).</summary>
+    public abstract string DisplayName { get; }
+    /// <summary>Disposition des boutons et noms affichés : playstation | xbox | nintendo.</summary>
+    public virtual string Family => "playstation";
+    /// <summary>Dessin utilisé par l'interface.</summary>
+    public virtual string Visual => Kind;
+    public abstract PadCaps Caps { get; }
+    /// <summary>Commandes physiques présentes sur cette manette (pour le remap et l'affichage).</summary>
+    public abstract IReadOnlyList<string> Sources { get; }
     public int Slot { get; set; }
     public Rgb Color { get; private set; }
-    /// <summary>Couleur du profil avant équilibrage (pour l'affichage 3D).</summary>
+    /// <summary>Couleur du profil avant équilibrage (pour l'affichage).</summary>
     public Rgb DisplayColor { get; set; }
     /// <summary>Dernier état envoyé aux jeux (après remap et zones mortes), pour l'affichage.</summary>
     public OutputState? LastOutput { get; set; }
-    /// <summary>Identifiant d'instance Windows (ex. HID\VID_054C&amp;PID_09CC\...) utilisé par HidHide.</summary>
-    public string? InstanceId => _instanceId ??= HidHide.InstanceIdFromPath(Id);
-    string? _instanceId;
+    /// <summary>Identifiant d'instance Windows (ex. HID\VID_054C&amp;PID_09CC\...) utilisé par HidHide ; null si inconnu.</summary>
+    public virtual string? InstanceId => null;
+    /// <summary>Périphériques Windows à cacher aux jeux (HidHide) quand la manette virtuelle les remplace.</summary>
+    public virtual IReadOnlyList<string> HideIds => InstanceId is { } id ? [id] : [];
 
     readonly InputState _input = new();
     readonly object _writeLock = new();
@@ -34,42 +45,196 @@ public abstract class Controller : IDisposable, IActionTarget
     Rgb _color, _lastColor;
     byte _leds, _lastLeds = 0xFF;
     byte _rumbleLarge, _rumbleSmall, _lastLarge, _lastSmall;
-    // retours des scripts (avec date d'expiration)
+    // retours des actions (avec date d'expiration)
     Rgb _scriptLight; long _scriptLightUntil;
     byte _scriptLarge, _scriptSmall; long _scriptRumbleUntil;
     long _lastWriteTicks;
-    SafeFileHandle? _controlHandle;
 
     public event Action<Controller>? Disconnected;
-    /// <summary>Nouvel état d'entrée (sur le fil de lecture, à chaque rapport de la manette).</summary>
+    /// <summary>Nouvel état d'entrée (à chaque rapport de la manette, et au moins toutes les 20 ms).</summary>
     public event Action<Controller, InputState>? InputReceived;
 
-    protected Controller(HidDevice device)
+    protected Controller(string id, string key, string connection)
     {
-        Device = device;
-        Id = device.DevicePath;
-        int inputLength = SafeLength(device.GetMaxInputReportLength);
-        Bluetooth = inputLength != 64;
-        Connection = inputLength == 0 ? "connected"
-            : device.ProductID == 0x0BA0 ? "wireless"
-            : Bluetooth ? "bluetooth" : "usb";
-        string key;
-        try { key = device.GetSerialNumber(); } catch { key = ""; }
-        Key = string.IsNullOrWhiteSpace(key) ? Id : key.Trim();
+        Id = id;
+        Key = key;
+        Connection = connection;
+        Bluetooth = connection == "bluetooth";
     }
 
-    static int SafeLength(Func<int> f) { try { return f(); } catch { return 0; } }
+    protected bool Closed => _closed;
 
     public InputState Snapshot() { lock (_input) return _input.Clone(); }
 
-    public bool Open()
+    /// <summary>Ouvre la manette et démarre la lecture ; false si elle est inutilisable (occupée, mauvaise interface).</summary>
+    public abstract bool Open();
+
+    /// <summary>Met à jour l'état d'entrée puis le transmet.</summary>
+    protected void Update(Action<InputState> change)
+    {
+        lock (_input) change(_input);
+        Emit();
+    }
+
+    /// <summary>La manette a disparu (débranchée, éteinte).</summary>
+    protected void Lost()
+    {
+        if (_closed) return;
+        _closed = true;
+        Disconnected?.Invoke(this);
+    }
+
+    // ---------- envoi aux abonnés et battement de cœur ----------
+    const int HeartbeatMs = 20;
+    readonly object _emitLock = new();
+    long _lastEmit;
+
+    /// <summary>
+    /// Transmet l'état aux abonnés, un seul à la fois (lecture et battement de cœur ne se chevauchent pas).
+    /// L'état est lu sous le verrou : un envoi ne peut jamais être plus ancien que le précédent.
+    /// </summary>
+    void Emit(bool onlyIfIdle = false)
+    {
+        lock (_emitLock)
+        {
+            long now = Environment.TickCount64;
+            if (onlyIfIdle && now - _lastEmit < HeartbeatMs) return;
+            _lastEmit = now;
+            var snapshot = Snapshot();
+            try { InputReceived?.Invoke(this, snapshot); }
+            catch (Exception ex) { Diag.Error("lecture manette", ex); /* un abonné en erreur ne coupe pas la lecture */ }
+        }
+    }
+
+    /// <summary>
+    /// Certaines manettes (8BitDo…) n'envoient rien tant qu'on n'y touche pas : sans nouveau rapport depuis 20 ms,
+    /// le même état est renvoyé pour que les actions (anti-inactivité, auto-clic) continuent de tourner.
+    /// Fil séparé : la lecture elle-même n'est jamais interrompue (une lecture annulée pourrait perdre un relâchement).
+    /// </summary>
+    protected void StartHeartbeat() => new Thread(() =>
+    {
+        while (!_closed)
+        {
+            Thread.Sleep(HeartbeatMs);
+            if (!_closed) Emit(onlyIfIdle: true);
+        }
+    }) { IsBackground = true, Name = $"{Kind}-heartbeat" }.Start();
+
+    // ---------- sorties : lumière, LED joueur, vibrations ----------
+
+    /// <summary>Écrit lumière et vibrations sur la manette.</summary>
+    /// <param name="large">Moteur fort (gauche), 0-255.</param>
+    /// <param name="small">Moteur faible (droite), 0-255.</param>
+    /// <returns>true si l'état a été écrit ; false si rien n'est à écrire ou si l'écriture a échoué.</returns>
+    protected abstract bool SendOutput(Rgb color, byte playerLeds, byte large, byte small);
+
+    /// <summary>Couleur (et LED joueur sur DualSense).</summary>
+    public void SetLight(Rgb color, byte playerLeds)
+    {
+        lock (_writeLock) { _color = color; _leds = playerLeds; }
+        Flush();
+    }
+
+    /// <summary>Vibrations demandées par un jeu via la manette virtuelle.</summary>
+    public void SetRumble(byte large, byte small)
+    {
+        lock (_writeLock) { _rumbleLarge = large; _rumbleSmall = small; }
+        Flush();
+    }
+
+    /// <summary>Couleur imposée par une action, si elle est encore valable.</summary>
+    public Rgb? ScriptLight => Environment.TickCount64 < Interlocked.Read(ref _scriptLightUntil) ? _scriptLight : null;
+
+    public void SetScriptLight(Rgb color, double seconds)
+    {
+        _scriptLight = color;
+        Interlocked.Exchange(ref _scriptLightUntil, Environment.TickCount64 + (long)(seconds * 1000));
+    }
+
+    /// <summary>Vibration demandée par une action (fort/faible de 0 à 1) ; s'ajoute à celle du jeu.</summary>
+    public void SetScriptRumble(double large, double small, double seconds)
+    {
+        lock (_writeLock)
+        {
+            _scriptLarge = (byte)Math.Round(Math.Clamp(large, 0, 1) * 255);
+            _scriptSmall = (byte)Math.Round(Math.Clamp(small, 0, 1) * 255);
+            _scriptRumbleUntil = Environment.TickCount64 + (long)(seconds * 1000);
+        }
+        Flush();
+    }
+
+    /// <summary>Écrit l'état de sortie s'il a changé (ou toutes les 2 s pour reprendre la main si un autre logiciel l'a modifié).</summary>
+    void Flush()
+    {
+        if (_closed) return;
+        lock (_writeLock)
+        {
+            long now = Environment.TickCount64;
+            bool scriptOn = now < _scriptRumbleUntil;
+            byte large = Math.Max(_rumbleLarge, scriptOn ? _scriptLarge : (byte)0);
+            byte small = Math.Max(_rumbleSmall, scriptOn ? _scriptSmall : (byte)0);
+            bool same = _color == _lastColor && _leds == _lastLeds && large == _lastLarge && small == _lastSmall;
+            if (same && now - _lastWriteTicks < 2000) return;
+            if (SendOutput(_color, _leds, large, small))
+            {
+                _lastColor = _color; _lastLeds = _leds; _lastLarge = large; _lastSmall = small;
+                _lastWriteTicks = now;
+                Color = _color;
+            }
+        }
+    }
+
+    protected virtual void OnDispose() { }
+
+    public void Dispose()
+    {
+        _closed = true;
+        OnDispose();
+        GC.SuppressFinalize(this);
+    }
+}
+
+/// <summary>Manette HID (DS4, DualSense, Switch Pro, manettes génériques) : lecture continue des rapports, écriture des rapports de sortie.</summary>
+public abstract class HidController : Controller
+{
+    protected readonly HidDevice Device;
+    protected HidStream? Stream;
+    SafeFileHandle? _controlHandle;
+    string? _instanceId;
+
+    protected HidController(HidDevice device) : base(device.DevicePath, KeyOf(device), ConnectionOf(device))
+    {
+        Device = device;
+    }
+
+    static string KeyOf(HidDevice d)
+    {
+        string key;
+        try { key = d.GetSerialNumber(); } catch { key = ""; }
+        return string.IsNullOrWhiteSpace(key) ? d.DevicePath : key.Trim();
+    }
+
+    static string ConnectionOf(HidDevice d)
+    {
+        int inputLength = SafeLength(d.GetMaxInputReportLength);
+        return inputLength == 0 ? "connected"
+            : d.VendorID == 0x054C && d.ProductID == 0x0BA0 ? "wireless"
+            : inputLength != 64 ? "bluetooth" : "usb";
+    }
+
+    protected static int SafeLength(Func<int> f) { try { return f(); } catch { return 0; } }
+
+    public override string? InstanceId => _instanceId ??= HidHide.InstanceIdFromPath(Id);
+
+    public override bool Open()
     {
         if (!Device.TryOpen(out var s)) return false;
         Stream = s;
         Stream.ReadTimeout = Timeout.Infinite;
         Stream.WriteTimeout = 500;
-        try { OnOpened(); } catch { /* le mode étendu est optionnel */ }
+        try { OnOpened(); } catch { /* initialisation optionnelle (mode étendu…) */ }
         new Thread(ReadLoop) { IsBackground = true, Name = $"{Kind}-read" }.Start();
+        StartHeartbeat();
         return true;
     }
 
@@ -87,84 +252,25 @@ public abstract class Controller : IDisposable, IActionTarget
         var buf = new byte[Math.Max(SafeLength(Device.GetMaxInputReportLength), 64)];
         try
         {
-            while (!_closed)
+            while (!Closed)
             {
                 int n = Stream!.Read(buf, 0, buf.Length);
-                if (n <= 0) continue;
-                InputState snapshot;
-                lock (_input) { Parse(buf, n, _input); snapshot = _input.Clone(); }
-                try { InputReceived?.Invoke(this, snapshot); }
-                catch (Exception ex) { Diag.Error("lecture manette", ex); /* un abonné en erreur ne coupe pas la lecture */ }
+                if (n > 0) Update(s => Parse(buf, n, s));
             }
         }
         catch { }
-        if (!_closed)
-        {
-            _closed = true;
-            Disconnected?.Invoke(this);
-        }
+        Lost();
     }
 
     protected abstract void Parse(byte[] b, int n, InputState s);
-    /// <param name="large">Moteur fort (gauche), 0-255.</param>
-    /// <param name="small">Moteur faible (droite), 0-255.</param>
-    protected abstract byte[] BuildOutput(Rgb color, byte playerLeds, byte large, byte small);
+    /// <returns>null si la manette n'a rien à recevoir (ni lumière ni vibrations).</returns>
+    protected abstract byte[]? BuildOutput(Rgb color, byte playerLeds, byte large, byte small);
 
-    /// <summary>Couleur (et LED joueur sur DualSense).</summary>
-    public void SetLight(Rgb color, byte playerLeds)
+    protected override bool SendOutput(Rgb color, byte playerLeds, byte large, byte small)
     {
-        lock (_writeLock) { _color = color; _leds = playerLeds; }
-        Flush();
-    }
-
-    /// <summary>Vibrations demandées par un jeu via la manette virtuelle.</summary>
-    public void SetRumble(byte large, byte small)
-    {
-        lock (_writeLock) { _rumbleLarge = large; _rumbleSmall = small; }
-        Flush();
-    }
-
-    /// <summary>Couleur imposée par un script, si elle est encore valable.</summary>
-    public Rgb? ScriptLight => Environment.TickCount64 < Interlocked.Read(ref _scriptLightUntil) ? _scriptLight : null;
-
-    public void SetScriptLight(Rgb color, double seconds)
-    {
-        _scriptLight = color;
-        Interlocked.Exchange(ref _scriptLightUntil, Environment.TickCount64 + (long)(seconds * 1000));
-    }
-
-    /// <summary>Vibration demandée par un script (fort/faible de 0 à 1) ; s'ajoute à celle du jeu.</summary>
-    public void SetScriptRumble(double large, double small, double seconds)
-    {
-        lock (_writeLock)
-        {
-            _scriptLarge = (byte)Math.Round(Math.Clamp(large, 0, 1) * 255);
-            _scriptSmall = (byte)Math.Round(Math.Clamp(small, 0, 1) * 255);
-            _scriptRumbleUntil = Environment.TickCount64 + (long)(seconds * 1000);
-        }
-        Flush();
-    }
-
-    /// <summary>Écrit l'état de sortie s'il a changé (ou toutes les 2 s pour reprendre la main si un autre logiciel l'a modifié).</summary>
-    void Flush()
-    {
-        if (_closed || Stream == null) return;
-        lock (_writeLock)
-        {
-            long now = Environment.TickCount64;
-            bool scriptOn = now < _scriptRumbleUntil;
-            byte large = Math.Max(_rumbleLarge, scriptOn ? _scriptLarge : (byte)0);
-            byte small = Math.Max(_rumbleSmall, scriptOn ? _scriptSmall : (byte)0);
-            bool same = _color == _lastColor && _leds == _lastLeds && large == _lastLarge && small == _lastSmall;
-            if (same && now - _lastWriteTicks < 2000) return;
-            var report = BuildOutput(_color, _leds, large, small);
-            if (Write(report))
-            {
-                _lastColor = _color; _lastLeds = _leds; _lastLarge = large; _lastSmall = small;
-                _lastWriteTicks = now;
-                Color = _color;
-            }
-        }
+        if (Stream == null) return false;
+        var report = BuildOutput(color, playerLeds, large, small);
+        return report != null && Write(report);
     }
 
     protected bool Write(byte[] report)
@@ -188,12 +294,10 @@ public abstract class Controller : IDisposable, IActionTarget
         }
     }
 
-    public void Dispose()
+    protected override void OnDispose()
     {
-        _closed = true;
         try { Stream?.Dispose(); } catch { }
         _controlHandle?.Dispose();
-        GC.SuppressFinalize(this);
     }
 
     static class Native

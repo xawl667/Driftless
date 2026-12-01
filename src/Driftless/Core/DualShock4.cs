@@ -2,9 +2,12 @@ using HidSharp;
 
 namespace Driftless.Core;
 
-public sealed class DualShock4(HidDevice device) : Controller(device)
+public sealed class DualShock4(HidDevice device) : HidController(device)
 {
     public override string Kind => "ds4";
+    public override string DisplayName => "DualShock 4";
+    public override PadCaps Caps { get; } = new(Light: true, PlayerLeds: false, Rumble: true, Battery: true, Touchpad: true, Motion: true);
+    public override IReadOnlyList<string> Sources { get; } = Mapper.Sources.Where(s => s is not ("mic" or "l4" or "r4")).ToList();
 
     // En Bluetooth, lire le rapport de calibration 0x05 bascule la manette en mode étendu (rapports 0x11).
     protected override void OnOpened()

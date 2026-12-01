@@ -1,5 +1,6 @@
 import { t, pct } from './i18n.js';
 import { createPadView } from './pad2d.js';
+import { setFamily } from './glyphs.js';
 import { send, onMessage } from './bridge.js';
 import { initRemap } from './remap.js';
 import { initActions } from './actions.js';
@@ -7,6 +8,11 @@ import iconUsb from 'lucide-static/icons/usb.svg';
 import iconBluetooth from 'lucide-static/icons/bluetooth.svg';
 import iconWifi from 'lucide-static/icons/wifi.svg';
 import iconCheck from 'lucide-static/icons/circle-check.svg';
+import iconSettings from 'lucide-static/icons/settings.svg';
+import iconBack from 'lucide-static/icons/arrow-left.svg';
+import iconChevron from 'lucide-static/icons/chevron-down.svg';
+import iconTick from 'lucide-static/icons/check.svg';
+import iconCharging from 'lucide-static/icons/zap.svg';
 
 const $ = id => document.getElementById(id);
 const PRESETS = [
@@ -88,17 +94,68 @@ onMessage(msg => {
   if (msg.type === 'settings') {
     if (settings && performance.now() - lastLocalEdit < 400) return; // notre propre modification qui revient
     settings = msg.settings;
+    if (syncFamily()) remap.rebuild();
     renderControls();
     renderPads(true);
     renderHome(true);
   }
   if (msg.type === 'wallpaper') { wallpaper = msg; if (settings) renderBackground(); }
   if (msg.type === 'state') onState(msg);
+  if (msg.type === 'supported') { supported = msg.pads; renderSupported(); }
 });
 
+// ---------- manettes compatibles (Réglages) ----------
+let supported = [];
+const FEATURES = {
+  light: 'Lumière', playerLeds: 'LED joueur', rumble: 'Vibrations', battery: 'Batterie',
+  touchpad: 'Pavé tactile', paddles: 'Palettes L4 / R4',
+};
+// modèles reconnus par Driftless (kind) -> ligne de la liste, pour marquer celles qui sont branchées
+const SUPPORTED_KINDS = { DualSense: ['dualsense'], 'DualShock 4': ['ds4'] };
+const isPlugged = s => pads.some(p =>
+  (SUPPORTED_KINDS[s.name] ?? []).includes(p.kind) || p.name === s.name
+  || (p.kind === 'xinput' && s.family === 'xbox' && s === supported.find(x => x.family === 'xbox'))
+  || (p.kind === 'switchpro' && s.family === 'nintendo'));
+let supportedKey = '';
+function renderSupported() {
+  const key = JSON.stringify(supported.map(isPlugged));
+  if (key === supportedKey) return;
+  supportedKey = key;
+  $('supportedList').innerHTML = supported.map(s => `
+    <div class="sup-row${isPlugged(s) ? ' plugged' : ''}">
+      <div class="sup-head">
+        <span class="sup-name">${escapeHtml(s.name)}</span>
+        ${s.experimental ? `<span class="tag warn" title="${escapeHtml(t('Écrit d\'après la documentation, pas encore validé sur une vraie manette'))}">${t('Expérimental')}</span>` : ''}
+        ${isPlugged(s) ? `<span class="tag ok">${t('Branchée')}</span>` : ''}
+        <span class="sup-conn">${s.connections.map(c => `<span class="conn-icon" title="${t(CONNECTIONS[c].label)}">${CONNECTIONS[c].icon}</span>`).join('')}</span>
+      </div>
+      ${s.detail ? `<div class="sup-detail">${escapeHtml(s.detail)}</div>` : ''}
+      ${s.features.length ? `<div class="sup-features">${s.features.map(f => `<span>${t(FEATURES[f] ?? f)}</span>`).join('')}</div>` : ''}
+    </div>`).join('');
+}
+$('showSupported').onclick = () => {
+  openSettings();
+  $('supportedCard').scrollIntoView({ behavior: 'smooth', block: 'start' });
+};
+
+let layoutKey = '';
+// sans manette, la disposition suit le modèle choisi en aperçu
+const PREVIEW_FAMILY = { xbox: 'xbox', nintendo: 'nintendo' };
+/** Autre type de manette branché (ou aperçu changé) : noms des touches, lignes du remap et touches de l'auto-clic changent. */
+function syncFamily() {
+  const main = pads[0];
+  const family = main ? main.family : PREVIEW_FAMILY[settings?.previewModel] ?? 'playstation';
+  const lk = family + '|' + (main?.sources ?? []).join();
+  if (lk === layoutKey) return false;
+  layoutKey = lk;
+  setFamily(family);
+  return true;
+}
 function onState(msg) {
   pads = msg.pads;
   const main = pads[0];
+  const layoutChanged = syncFamily();
+  renderCaps();
   scene.setColor(main ? main.color : msg.preview);
   scene.setInput(main ? main.input : null);
   // actions actives sur la manette : on montre aussi ce que reçoit le jeu
@@ -113,8 +170,34 @@ function onState(msg) {
   document.documentElement.style.setProperty('--c', css(full));
   renderPads();
   renderHome();
+  renderSupported();
   remap.onState(msg);
   actions.onState(msg);
+  // après onState : remap et actions connaissent déjà la nouvelle manette
+  if (layoutChanged) { remap.rebuild(); if (settings) renderControls(); }
+}
+
+// ---------- ce que savent faire les manettes branchées ----------
+let tabChosen = false;   // l'utilisateur a déjà choisi un onglet : on ne le change plus pour lui
+let capsKey = '';
+function renderCaps() {
+  const main = pads[0];
+  const noLight = !!main && main.caps?.light === false;
+  const anyLight = pads.some(p => p.caps?.light !== false);
+  const key = [main?.id, noLight, anyLight, pads.some(p => p.caps?.playerLeds)].join('|');
+  if (key === capsKey) return;
+  const firstSeen = main?.id !== capsKey.split('|')[0];
+  capsKey = key;
+  $('noLightNote').hidden = !noLight;
+  // le halo de la scène reprend la lumière de la manette : rien si elle n'en a pas
+  document.body.classList.toggle('no-light', noLight);
+  // la LED joueur n'existe que sur la DualSense : inutile de la proposer sans elle (sauf en aperçu)
+  $('ledsSection').hidden = pads.length > 0 && !pads.some(p => p.caps?.playerLeds);
+  const lightTab = document.querySelector('#tabs button[data-tab="light"]');
+  lightTab.classList.toggle('dimmed', pads.length > 0 && !anyLight);
+  // manette sans lumière qui arrive : on ouvre directement ce qui la concerne (les touches)
+  if (firstSeen && noLight && !anyLight && !tabChosen && lightTab.classList.contains('active') && $('settingsHead').hidden)
+    document.querySelector('#tabs button[data-tab="keys"]').click();
 }
 
 // ---------- accueil : la manette ----------
@@ -132,7 +215,8 @@ function renderHome(force = false) {
   $('homeTitle').hidden = !main;
   document.querySelectorAll('#picker .model-card').forEach(b => b.classList.toggle('active', b.dataset.model === settings.previewModel));
   if (main) {
-    $('padName').textContent = MODEL_NAMES[main.model] ?? t('Manette');
+    $('padName').textContent = main.name ?? MODEL_NAMES[main.model] ?? t('Manette');
+    $('wrongModel').hidden = main.family !== 'playstation';
     $('padConn').innerHTML = connectionHtml(main.connection);
     const override = settings.modelOverrides[main.key] ?? '';
     $('modelOverride').hidden = !overrideOpen;
@@ -153,20 +237,37 @@ document.querySelectorAll('#modelOverride button').forEach(b => {
   };
 });
 document.querySelectorAll('#picker .model-card').forEach(b => {
-  b.onclick = () => { settings.previewModel = b.dataset.model; commit(); renderHome(true); };
+  b.onclick = () => {
+    settings.previewModel = b.dataset.model;
+    if (syncFamily()) remap.rebuild();
+    commit();
+    renderHome(true);
+  };
 });
 
 // ---------- liste des manettes ----------
 let padsKey = '';
 function renderPads(force = false) {
   if (!settings) return;
-  const key = JSON.stringify(pads.map(p => [p.id, p.model, p.connection, p.profile, p.input.battery, p.input.charging]))
+  const key = JSON.stringify(pads.map(p => [p.id, p.model, p.name, p.connection, p.profile, p.input.battery, p.input.charging]))
     + settings.profiles.map(p => p.id + p.name).join() + settings.activeProfile;
   document.querySelectorAll('.pad-led').forEach((el, i) => { if (pads[i]) el.style.color = css(pads[i].color); });
   if (key === padsKey && !force) return;
   padsKey = key;
 
   $('padsEmpty').hidden = pads.length > 0;
+  document.body.classList.toggle('no-pad', !pads.length);
+  // une seule manette : son nom et sa batterie sont déjà sous le dessin, la liste ne sert qu'à lui donner un profil à part
+  $('padsCard').hidden = pads.length === 1 && !settings.assignments[pads[0].key];
+  $('padsCard').classList.toggle('list', pads.length > 0);
+  document.body.classList.toggle('multi', pads.length > 0 && !$('padsCard').hidden);
+  const main = pads[0];
+  const mb = main?.input.battery;
+  $('padBattery').hidden = mb == null;
+  if (mb != null) {
+    $('padBattery').innerHTML = `<i class="bat${mb <= 20 && !main.input.charging ? ' low' : ''}"><i style="width:${mb}%"></i></i>`
+      + (main.input.charging ? `<span class="conn-icon">${iconCharging}</span>` : '') + pct(mb);
+  }
   const list = $('padList');
   list.innerHTML = '';
   for (const p of pads) {
@@ -174,9 +275,9 @@ function renderPads(force = false) {
     row.className = 'pad-row';
     const bat = p.input.battery;
     row.innerHTML = `
-      <i class="pad-led" style="color:${css(p.color)}"></i>
-      <div class="pad-name">${MODEL_NAMES[p.model] ?? t('Manette')}<span class="conn">${connectionHtml(p.connection)}</span>${pads.length > 1 ? `<span class="tag">${t('J{n}', { n: p.slot + 1 })}</span>` : ''}</div>
-      <div class="pad-meta">${bat == null ? t('Batterie…') : `
+      <i class="pad-led${p.caps?.light === false ? ' none' : ''}" style="color:${css(p.color)}"></i>
+      <div class="pad-name"><span class="pn">${escapeHtml(p.name ?? MODEL_NAMES[p.model] ?? t('Manette'))}</span><span class="conn">${connectionHtml(p.connection)}</span>${pads.length > 1 ? `<span class="tag">${t('J{n}', { n: p.slot + 1 })}</span>` : ''}</div>
+      <div class="pad-meta">${bat == null ? (p.caps?.battery === false ? t('Filaire') : t('Batterie…')) : `
         <div class="battery-track"><div class="battery-fill ${bat <= 20 && !p.input.charging ? 'low' : ''}" style="width:${bat}%"></div></div>
         ${p.input.charging ? (bat >= 100 ? t('Chargée') : t('{n} · en charge', { n: pct(bat) })) : pct(bat)}`}
       </div>`;
@@ -184,7 +285,7 @@ function renderPads(force = false) {
     select.className = 'pad-profile';
     select.title = t('Profil de cette manette');
     const assigned = settings.assignments[p.key];
-    select.innerHTML = `<option value="">${t('Profil actif ({name})', { name: escapeHtml(active().name) })}</option>` +
+    select.innerHTML = `<option value="">${t('Auto')} · ${escapeHtml(active().name)}</option>` +
       settings.profiles.map(pr => `<option value="${pr.id}" ${assigned === pr.id ? 'selected' : ''}>${escapeHtml(pr.name)}</option>`).join('');
     select.onchange = () => {
       if (select.value) settings.assignments[p.key] = select.value; else delete settings.assignments[p.key];
@@ -246,14 +347,35 @@ for (const id of TOGGLES) $(id).onchange = e => { settings[id] = e.target.checke
 $('panel').addEventListener('wheel', e => e.stopPropagation(), { passive: true });
 document.querySelectorAll('.pads, .home').forEach(el => el.addEventListener('wheel', e => e.stopPropagation(), { passive: true }));
 
-// onglets
+// onglets (réglages du profil)
+const showTab = name => {
+  document.querySelectorAll('.tab').forEach(tb => { tb.hidden = tb.dataset.tab !== name; });
+  $('panel').scrollTop = 0;
+};
 document.querySelectorAll('#tabs button').forEach(b => {
+  b.addEventListener('click', e => { if (e.isTrusted) tabChosen = true; });
   b.onclick = () => {
     document.querySelectorAll('#tabs button').forEach(x => x.classList.toggle('active', x === b));
-    document.querySelectorAll('.tab').forEach(t => { t.hidden = t.dataset.tab !== b.dataset.tab; });
-    $('panel').scrollTop = 0;
+    showTab(b.dataset.tab);
   };
 });
+
+// réglages de l'app : vue à part, l'en-tête du profil s'efface
+$('openSettings').innerHTML = iconSettings;
+$('closeSettings').innerHTML = iconBack;
+function openSettings() {
+  $('panelHead').hidden = true;
+  $('settingsHead').hidden = false;
+  showTab('settings');
+}
+function closeSettings() {
+  $('panelHead').hidden = false;
+  $('settingsHead').hidden = true;
+  showTab(document.querySelector('#tabs button.active')?.dataset.tab ?? 'light');
+}
+$('openSettings').onclick = openSettings;
+$('closeSettings').onclick = closeSettings;
+window.__openSettings = openSettings; // aperçu navigateur (?tab=settings)
 
 // profils
 async function ask(title, value) {
@@ -275,11 +397,26 @@ async function addProfile() {
   settings.activeProfile = p.id;
   commit();
 }
+// menu des profils
+$('profileChev').innerHTML = iconChevron;
+function closeMenu() { $('profileMenu').hidden = true; $('profileBtn').classList.remove('open'); }
+$('profileBtn').onclick = e => {
+  e.stopPropagation();
+  const open = $('profileMenu').hidden;
+  $('profileMenu').hidden = !open;
+  $('profileBtn').classList.toggle('open', open);
+};
+document.addEventListener('click', e => { if (!$('profileMenu').contains(e.target)) closeMenu(); });
+document.addEventListener('keydown', e => { if (e.key === 'Escape') closeMenu(); });
+$('newProfile').onclick = () => { closeMenu(); addProfile(); };
+
 $('renameProfile').onclick = async () => {
+  closeMenu();
   const name = await ask(t('Renommer le profil'), active().name);
   if (name) editProfile(p => { p.name = name; });
 };
 $('deleteProfile').onclick = () => {
+  closeMenu();
   if (settings.profiles.length <= 1) return;
   const id = settings.activeProfile;
   settings.profiles = settings.profiles.filter(p => p.id !== id);
@@ -401,19 +538,18 @@ function renderControls() {
   const pk = settings.profiles.map(pr => [pr.id, pr.name, pr.h, pr.s].join(':')).join('|') + '#' + settings.activeProfile;
   if (pk !== profilesKey) {
     profilesKey = pk;
+    $('profileName').textContent = p.name;
+    $('profileDot').style.background = css(hsvToRgb(p.h, p.s, 100));
     const prof = $('profiles');
     prof.innerHTML = '';
     for (const pr of settings.profiles) {
       const b = document.createElement('button');
-      b.className = 'chip' + (pr.id === p.id ? ' active' : '');
-      b.innerHTML = `<i style="background:${css(hsvToRgb(pr.h, pr.s, 100))}"></i>${escapeHtml(pr.name)}`;
-      b.onclick = () => { settings.activeProfile = pr.id; commit(); };
-      b.ondblclick = () => $('renameProfile').click();
+      b.className = 'menu-item' + (pr.id === p.id ? ' active' : '');
+      b.setAttribute('role', 'menuitemradio');
+      b.innerHTML = `<i class="profile-dot" style="background:${css(hsvToRgb(pr.h, pr.s, 100))}"></i><span>${escapeHtml(pr.name)}</span>${pr.id === p.id ? `<span class="menu-check">${iconTick}</span>` : ''}`;
+      b.onclick = () => { closeMenu(); settings.activeProfile = pr.id; commit(); };
       prof.appendChild(b);
     }
-    const add = document.createElement('button');
-    add.className = 'chip add'; add.textContent = t('+ Nouveau'); add.onclick = addProfile;
-    prof.appendChild(add);
     $('deleteProfile').hidden = settings.profiles.length <= 1;
   }
 
@@ -450,8 +586,14 @@ function renderControls() {
   actions.render();
   applyTheme();
   renderBackground();
+  syncRanges();
   panel.scrollTop = scroll;
 }
+
+/** Remplit les curseurs jusqu'à leur valeur (la piste seule ne dit pas où on en est). */
+const fillRange = r => r.style.setProperty('--p', ((r.value - r.min) / (r.max - r.min) * 100) + '%');
+const syncRanges = () => document.querySelectorAll('input[type=range]').forEach(fillRange);
+document.addEventListener('input', e => { if (e.target.type === 'range') fillRange(e.target); });
 
 // ---------- phase 2 : remap, sticks, jeux ----------
 const remap = initRemap({ $, getSettings: () => settings, active, commit, editProfile, send, onMessage, escapeHtml });

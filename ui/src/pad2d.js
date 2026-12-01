@@ -37,6 +37,32 @@ const LAYOUTS = {
     body: 'Controlelr Body V2',
     offColor: '#c9ced8',
   },
+  // manette générique disposition Xbox avec L4 / R4 (8BitDo…) : dessin original de Driftless
+  generic: {
+    file: 'pads/generic.svg',
+    buttons: {
+      up: 'D-PAD Up', right: 'D-PAD Right', down: 'D-PAD Down', left: 'D-PAD Left',
+      triangle: 'Y', square: 'X', circle: 'B', cross: 'A',
+      share: 'View', options: 'Menu', ps: 'Home',
+      l1: 'LB', r1: 'RB', l4: 'L4', r4: 'R4',
+    },
+    sticks: { l: 'Left Stick', r: 'Right Stick' },
+    triggers: { l2: 'LT', r2: 'RT' },
+    lights: [],
+    body: 'Body',
+    offColor: '#1d1f24',
+  },
+};
+// mêmes dessins, variantes par famille (en attendant les dessins officiels du Gamepad Asset Pack)
+LAYOUTS.xbox = { ...LAYOUTS.generic, hide: ['L4', 'R4'] };
+LAYOUTS.nintendo = {
+  ...LAYOUTS.generic,
+  buttons: { ...LAYOUTS.generic.buttons, touchpad: 'Capture', l4: undefined, r4: undefined },
+  hide: ['L4', 'R4'],
+  show: ['Capture'],
+  // même position physique, autres lettres : B en bas, A à droite, Y à gauche, X en haut
+  relabel: { A: 'B', B: 'A', X: 'Y', Y: 'X', LB: 'L', RB: 'R', LT: 'ZL', RT: 'ZR' },
+  recolor: { A: '#c9ced8', B: '#c9ced8', X: '#c9ced8', Y: '#c9ced8' },
 };
 
 const HIGHLIGHT = '#3fd0ff';
@@ -199,7 +225,20 @@ function build(svg, layout) {
 
   const view = { svg, buttons: {}, sticks: {}, triggers: {}, lights: [], touch: null };
 
+  // variantes d'un même dessin : calques cachés / montrés, lettres renommées
+  for (const lab of layout.hide ?? []) find(lab)?.setAttribute('display', 'none');
+  for (const lab of layout.show ?? []) find(lab)?.removeAttribute('display');
+  for (const [lab, text] of Object.entries(layout.relabel ?? {})) {
+    const tx = find(lab)?.querySelector('text');
+    if (tx) tx.textContent = text;
+  }
+  for (const [lab, color] of Object.entries(layout.recolor ?? {})) {
+    const tx = find(lab)?.querySelector('text');
+    if (tx) tx.setAttribute('fill', color);
+  }
+
   for (const [name, lab] of Object.entries(layout.buttons)) {
+    if (!lab) continue;
     const g = find(lab);
     if (g) { g.classList.add('btn'); view.buttons[name] = g; }
   }

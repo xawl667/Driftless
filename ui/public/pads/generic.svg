@@ -1,0 +1,61 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Manette générique, disposition Xbox (sticks décalés, A/B/X/Y). Dessin original de Driftless.
+     Les calques portent les noms attendus par ui/src/pad2d.js (LAYOUTS.generic). -->
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:inkscape="http://www.inkscape.org/namespaces/inkscape"
+     viewBox="0 0 1000 640" width="1000" height="640">
+  <defs>
+    <linearGradient id="gp-body" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#3a3e47"/>
+      <stop offset="1" stop-color="#22252b"/>
+    </linearGradient>
+    <linearGradient id="gp-cap" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#40444d"/>
+      <stop offset="1" stop-color="#2a2d34"/>
+    </linearGradient>
+  </defs>
+  <style>
+    .gp-shell { fill: url(#gp-body); stroke: #555b67; stroke-width: 3; }
+    .gp-part { fill: #2c2f36; stroke: #59606d; stroke-width: 2.5; }
+    .gp-well { fill: #17191d; stroke: #444a55; stroke-width: 2.5; }
+    .gp-capf { fill: url(#gp-cap); stroke: #5d6471; stroke-width: 2.5; }
+    .gp-lbl { font-family: "Segoe UI", system-ui, sans-serif; font-weight: 700; text-anchor: middle; dominant-baseline: central; }
+    .gp-small { fill: #aab1bd; font-size: 15px; }
+  </style>
+
+  <!-- gâchettes et boutons de tranche (derrière le corps) -->
+  <g inkscape:label="LT"><rect class="gp-part" x="195" y="16" width="110" height="62" rx="20"/><text class="gp-lbl gp-small" x="250" y="47">LT</text></g>
+  <g inkscape:label="RT"><rect class="gp-part" x="695" y="16" width="110" height="62" rx="20"/><text class="gp-lbl gp-small" x="750" y="47">RT</text></g>
+  <g inkscape:label="LB"><rect class="gp-part" x="168" y="78" width="168" height="34" rx="17"/><text class="gp-lbl gp-small" x="252" y="95">LB</text></g>
+  <g inkscape:label="RB"><rect class="gp-part" x="664" y="78" width="168" height="34" rx="17"/><text class="gp-lbl gp-small" x="748" y="95">RB</text></g>
+  <g inkscape:label="L4"><rect class="gp-part" x="342" y="84" width="50" height="26" rx="11"/><text class="gp-lbl gp-small" x="367" y="97">L4</text></g>
+  <g inkscape:label="R4"><rect class="gp-part" x="608" y="84" width="50" height="26" rx="11"/><text class="gp-lbl gp-small" x="633" y="97">R4</text></g>
+
+  <!-- corps -->
+  <g inkscape:label="Body">
+    <path class="gp-shell" d="M 300 108 L 700 108 C 800 108 870 140 896 222 C 936 342 978 470 942 546 C 916 602 846 612 806 572 C 770 536 736 472 690 452 L 310 452 C 264 472 230 536 194 572 C 154 612 84 602 58 546 C 22 470 64 342 104 222 C 130 140 200 108 300 108 Z"/>
+  </g>
+
+  <!-- croix directionnelle -->
+  <rect class="gp-well" x="318" y="290" width="134" height="124" rx="22"/>
+  <rect class="gp-part" x="367" y="334" width="36" height="36"/>
+  <g inkscape:label="D-PAD Up"><rect class="gp-part" x="367" y="296" width="36" height="42" rx="6"/><path d="M 385 306 l 9 12 h -18 z" fill="#8d95a3"/></g>
+  <g inkscape:label="D-PAD Down"><rect class="gp-part" x="367" y="366" width="36" height="42" rx="6"/><path d="M 385 398 l 9 -12 h -18 z" fill="#8d95a3"/></g>
+  <g inkscape:label="D-PAD Left"><rect class="gp-part" x="325" y="334" width="42" height="36" rx="6"/><path d="M 335 352 l 12 -9 v 18 z" fill="#8d95a3"/></g>
+  <g inkscape:label="D-PAD Right"><rect class="gp-part" x="403" y="334" width="42" height="36" rx="6"/><path d="M 435 352 l -12 -9 v 18 z" fill="#8d95a3"/></g>
+
+  <!-- sticks -->
+  <g inkscape:label="Left Stick"><circle class="gp-well" cx="290" cy="236" r="64"/><circle class="gp-capf" cx="290" cy="236" r="44"/></g>
+  <g inkscape:label="Right Stick"><circle class="gp-well" cx="615" cy="352" r="64"/><circle class="gp-capf" cx="615" cy="352" r="44"/></g>
+
+  <!-- boutons du centre -->
+  <g inkscape:label="View"><rect class="gp-part" x="418" y="226" width="42" height="24" rx="12"/></g>
+  <g inkscape:label="Menu"><rect class="gp-part" x="540" y="226" width="42" height="24" rx="12"/></g>
+  <g inkscape:label="Capture" display="none"><rect class="gp-part" x="414" y="268" width="30" height="30" rx="6"/><circle cx="429" cy="283" r="7" fill="none" stroke="#8d95a3" stroke-width="3"/></g>
+  <g inkscape:label="Home"><circle class="gp-part" cx="500" cy="178" r="24"/><circle cx="500" cy="178" r="9" fill="none" stroke="#8d95a3" stroke-width="3"/></g>
+
+  <!-- boutons de façade -->
+  <g inkscape:label="Y"><circle class="gp-part" cx="712" cy="180" r="27"/><text class="gp-lbl" x="712" y="181" font-size="26" fill="#e8c24f">Y</text></g>
+  <g inkscape:label="X"><circle class="gp-part" cx="656" cy="236" r="27"/><text class="gp-lbl" x="656" y="237" font-size="26" fill="#5b9cf0">X</text></g>
+  <g inkscape:label="B"><circle class="gp-part" cx="768" cy="236" r="27"/><text class="gp-lbl" x="768" y="237" font-size="26" fill="#ef6461">B</text></g>
+  <g inkscape:label="A"><circle class="gp-part" cx="712" cy="292" r="27"/><text class="gp-lbl" x="712" y="293" font-size="26" fill="#5fd07a">A</text></g>
+</svg>

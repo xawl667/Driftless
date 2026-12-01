@@ -8,6 +8,8 @@ public sealed class InputState
     public bool Up, Down, Left, Right;
     public bool Square, Cross, Circle, Triangle;
     public bool L1, R1, L2b, R2b, Share, Options, L3, R3, Ps, Touchpad, Mic;
+    /// <summary>Boutons supplémentaires (8BitDo : L4 / R4, palettes arrière…).</summary>
+    public bool L4, R4;
     /// <summary>Position du doigt sur le pavé tactile (0..1), null si pas de contact.</summary>
     public double[]? Touch;
     /// <summary>Accéléromètre brut (~8192 = 1 g). Repère : +X droite, +Y haut, +Z vers le joueur.</summary>
@@ -45,6 +47,31 @@ public sealed class InputState
     {
         L1 = (b & 0x01) != 0; R1 = (b & 0x02) != 0; L2b = (b & 0x04) != 0; R2b = (b & 0x08) != 0;
         Share = (b & 0x10) != 0; Options = (b & 0x20) != 0; L3 = (b & 0x40) != 0; R3 = (b & 0x80) != 0;
+    }
+
+    /// <summary>Bouton par son nom de commande (manettes génériques).</summary>
+    internal void SetButton(string name, bool on)
+    {
+        switch (name)
+        {
+            case "cross": Cross = on; break;
+            case "circle": Circle = on; break;
+            case "square": Square = on; break;
+            case "triangle": Triangle = on; break;
+            case "l1": L1 = on; break;
+            case "r1": R1 = on; break;
+            case "l2b": L2b = on; break;
+            case "r2b": R2b = on; break;
+            case "share": Share = on; break;
+            case "options": Options = on; break;
+            case "l3": L3 = on; break;
+            case "r3": R3 = on; break;
+            case "ps": Ps = on; break;
+            case "touchpad": Touchpad = on; break;
+            case "mic": Mic = on; break;
+            case "l4": L4 = on; break;
+            case "r4": R4 = on; break;
+        }
     }
 
     public InputState Clone()

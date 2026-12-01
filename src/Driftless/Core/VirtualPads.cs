@@ -14,6 +14,8 @@ public sealed class VirtualPads : IDisposable
         public IXbox360Controller? Xbox;
         public IDualShock4Controller? Ds4;
         public Action<byte, byte>? Rumble;
+        /// <summary>Emplacement XInput de la manette virtuelle Xbox 360 (-1 tant qu'inconnu).</summary>
+        public int Slot = -1;
     }
 
     readonly object _lock = new();
@@ -88,7 +90,10 @@ public sealed class VirtualPads : IDisposable
                 t.Xbox = _client!.CreateXbox360Controller();
                 t.Xbox.AutoSubmitReport = false;
                 t.Xbox.FeedbackReceived += (_, e) => t.Rumble?.Invoke(e.LargeMotor, e.SmallMotor);
-                t.Xbox.Connect();
+                VirtualSlots.Connecting();
+                try { t.Xbox.Connect(); }
+                catch { VirtualSlots.Removed(-1); throw; }
+                RememberSlot(t);
             }
             Status = "ok"; Error = null;
             return t;
@@ -177,8 +182,23 @@ public sealed class VirtualPads : IDisposable
         };
     }
 
+    /// <summary>
+    /// Note l'emplacement XInput de la manette virtuelle : Driftless ne doit jamais la relire comme une vraie manette Xbox.
+    /// Windows ne l'attribue qu'après quelques instants.
+    /// </summary>
+    static void RememberSlot(Target t) => Task.Run(async () =>
+    {
+        // tant que l'emplacement reste inconnu, aucune nouvelle manette XInput n'est adoptée (voir VirtualSlots)
+        while (t.Xbox != null && t.Rumble != null)
+        {
+            try { t.Slot = t.Xbox.UserIndex; VirtualSlots.Found(t.Slot); return; }
+            catch { await Task.Delay(100); }
+        }
+    });
+
     static void Detach(Target t)
     {
+        if (t.Xbox != null) VirtualSlots.Removed(t.Slot);
         t.Rumble?.Invoke(0, 0); // jamais de vibration qui reste bloquée
         t.Rumble = null;
         try { t.Xbox?.Disconnect(); } catch { }

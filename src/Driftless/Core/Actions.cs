@@ -46,6 +46,8 @@ public sealed class TurboSettings
 public interface IActionTarget
 {
     string Id { get; }
+    /// <summary>playstation | xbox | nintendo : pour nommer les touches dans les messages.</summary>
+    string Family { get; }
     void SetScriptLight(Rgb color, double seconds);
 }
 
@@ -82,6 +84,13 @@ public sealed class ActionEngine
         ["share"] = "Share", ["options"] = "Options", ["ps"] = "PS", ["touchpad"] = "touchpad",
     };
 
+    static readonly Dictionary<string, string> XboxNames = new()
+    {
+        ["cross"] = "A", ["circle"] = "B", ["square"] = "X", ["triangle"] = "Y",
+        ["l1"] = "LB", ["r1"] = "RB", ["l2"] = "LT", ["r2"] = "RT", ["l3"] = "LS", ["r3"] = "RS",
+        ["share"] = "View", ["options"] = "Menu", ["ps"] = "Home", ["l4"] = "L4", ["r4"] = "R4",
+    };
+
     static bool Down(InputState s, string name) => name switch
     {
         "l2" => s.L2 > 0.5,
@@ -116,7 +125,7 @@ public sealed class ActionEngine
             else st.TurboOn = down;
             st.PrevTurboDown = down;
 
-            var name = Names.GetValueOrDefault(tb.Button, tb.Button);
+            var name = (pad.Family == "xbox" ? XboxNames.GetValueOrDefault(tb.Button) : null) ?? Names.GetValueOrDefault(tb.Button, tb.Button);
             if (name == "touchpad") name = Lang.T("Pavé tactile", "Touchpad");
             if (st.TurboOn)
             {

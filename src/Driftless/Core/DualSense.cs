@@ -3,9 +3,12 @@ using HidSharp;
 namespace Driftless.Core;
 
 /// <summary>Manette PS5 (DualSense et DualSense Edge).</summary>
-public sealed class DualSense(HidDevice device) : Controller(device)
+public sealed class DualSense(HidDevice device) : HidController(device)
 {
     public override string Kind => "dualsense";
+    public override string DisplayName => "DualSense";
+    public override PadCaps Caps { get; } = new(Light: true, PlayerLeds: true, Rumble: true, Battery: true, Touchpad: true, Motion: true);
+    public override IReadOnlyList<string> Sources { get; } = Mapper.Sources.Where(s => s is not ("l4" or "r4")).ToList();
 
     byte _seq;
 

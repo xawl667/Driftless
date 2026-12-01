@@ -9,28 +9,31 @@
 <body>
   <div class="bg" id="bg"></div>
   <div class="bg-dim" id="bgDim"></div>
+  <div class="stage-glow" id="glow"></div>
   <main class="pad-stage"><div class="pad" id="pad"></div></main>
   <div class="loader" id="loader"><div class="spinner"></div>Chargement…</div>
 
   <!-- manettes connectées -->
-  <section class="pads glass" id="padsCard">
+  <section class="pads glass on-stage" id="padsCard">
     <div class="pads-empty" id="padsEmpty">
       <div class="dot searching"></div>
       <div>
         <div class="title">Recherche de manette…</div>
-        <div class="sub">Branche ta DualShock 4 ou DualSense en USB, ou connecte-la en Bluetooth.</div>
+        <div class="sub">Branche ta manette PlayStation, Xbox, Switch Pro ou 8BitDo en USB, ou connecte-la en Bluetooth.</div>
         <div class="sub tip">Ferme DS4Windows s'il est ouvert : il bloque la manette.</div>
+        <button class="link" id="showSupported">Voir les manettes compatibles</button>
       </div>
     </div>
     <div class="pad-list" id="padList"></div>
   </section>
 
   <!-- accueil : la manette elle-même -->
-  <section class="home" id="home">
+  <section class="home on-stage" id="home">
     <div class="home-title" id="homeTitle" hidden>
       <h1 id="padName">DualShock 4</h1>
       <div class="home-meta">
         <span class="conn" id="padConn"></span>
+        <span class="home-bat" id="padBattery" hidden></span>
         <button class="link" id="wrongModel">Ce n'est pas le bon modèle ?</button>
       </div>
       <div class="segmented model-choice" id="modelOverride" hidden>
@@ -51,6 +54,14 @@
           <div class="thumb"><img src="pads/dualsense.svg" alt=""></div>
           <span>DualSense</span>
         </button>
+        <button class="model-card" data-model="xbox">
+          <div class="thumb"><img src="pads/generic.svg" alt=""></div>
+          <span>Xbox</span>
+        </button>
+        <button class="model-card" data-model="nintendo">
+          <div class="thumb"><img src="pads/generic.svg" alt=""></div>
+          <span>Switch Pro</span>
+        </button>
       </div>
     </div>
   </section>
@@ -59,22 +70,39 @@
 
   <!-- panneau principal -->
   <aside class="panel glass" id="panel">
-    <div class="profile-bar">
-      <div class="eyebrow">Profil <span class="profile-actions"><button id="renameProfile" title="Renommer">Renommer</button><button id="deleteProfile" title="Supprimer">Supprimer</button></span></div>
-      <div class="profiles" id="profiles"></div>
+    <!-- en-tête : profil (réglages de la manette) + accès aux réglages de l'app -->
+    <header class="panel-head" id="panelHead">
+      <div class="head-row">
+        <div class="profile-switch">
+          <button class="profile-btn" id="profileBtn" aria-haspopup="menu" title="Changer de profil">
+            <span class="profile-label">Profil</span><i class="profile-dot" id="profileDot"></i><span class="profile-name" id="profileName" data-no-i18n></span><span class="chev" id="profileChev"></span>
+          </button>
+          <div class="menu" id="profileMenu" role="menu" hidden>
+            <div class="menu-list" id="profiles"></div>
+            <div class="menu-sep"></div>
+            <button class="menu-item" id="newProfile" role="menuitem">Nouveau profil</button>
+            <button class="menu-item" id="renameProfile" role="menuitem">Renommer</button>
+            <button class="menu-item danger" id="deleteProfile" role="menuitem">Supprimer</button>
+          </div>
+        </div>
+        <button class="icon-btn" id="openSettings" title="Réglages de Driftless"></button>
+      </div>
       <div class="games" id="games"></div>
       <div class="game-active" id="gameActive" hidden></div>
-    </div>
-
-    <nav class="tabs" id="tabs">
-      <button data-tab="light" class="active">Lumière</button>
-      <button data-tab="keys">Touches</button>
-      <button data-tab="sticks">Sticks</button>
-      <button data-tab="scripts">Scripts</button>
-      <button data-tab="settings">Réglages</button>
-    </nav>
+      <nav class="tabs" id="tabs">
+        <button data-tab="light" class="active">Lumière</button>
+        <button data-tab="keys">Touches</button>
+        <button data-tab="sticks">Sticks</button>
+        <button data-tab="scripts">Actions</button>
+      </nav>
+    </header>
+    <header class="settings-head" id="settingsHead" hidden>
+      <button class="icon-btn" id="closeSettings" title="Retour"></button>
+      <h2>Réglages</h2>
+    </header>
 
     <div class="tab" data-tab="light">
+      <div class="status-line warn flush light-note" id="noLightNote" hidden>Cette manette n'a pas de lumière réglable : ces réglages s'appliquent à tes manettes PlayStation.</div>
 
       <div class="preview">
         <div class="preview-swatch" id="previewSwatch"></div>
@@ -97,16 +125,16 @@
       <div class="section">
         <div class="eyebrow">Effet</div>
         <div class="effects" id="effects">
-          <button data-effect="fixed">Fixe</button>
-          <button data-effect="breath">Respiration</button>
-          <button data-effect="rainbow">Arc-en-ciel</button>
-          <button data-effect="pulse">Battement</button>
-          <button data-effect="battery">Batterie</button>
-          <button data-effect="candle">Flamme</button>
-          <button data-effect="police">Gyrophare</button>
-          <button data-effect="gradient">Dégradé</button>
-          <button data-effect="music">Musique</button>
-          <button data-effect="ambilight">Ambilight</button>
+          <button data-effect="fixed"><i class="fx"></i>Fixe</button>
+          <button data-effect="breath"><i class="fx"></i>Respiration</button>
+          <button data-effect="rainbow"><i class="fx"></i>Arc-en-ciel</button>
+          <button data-effect="pulse"><i class="fx"></i>Battement</button>
+          <button data-effect="battery"><i class="fx"></i>Batterie</button>
+          <button data-effect="candle"><i class="fx"></i>Flamme</button>
+          <button data-effect="police"><i class="fx"></i>Gyrophare</button>
+          <button data-effect="gradient"><i class="fx"></i>Dégradé</button>
+          <button data-effect="music"><i class="fx"></i>Musique</button>
+          <button data-effect="ambilight"><i class="fx"></i>Ambilight</button>
         </div>
         <div class="effect-hint" id="effectHint"></div>
         <div class="segmented music-mode" id="musicMode">
@@ -121,7 +149,7 @@
         </div>
       </div>
 
-      <div class="section">
+      <div class="section" id="ledsSection">
         <div class="eyebrow">LED joueur <span class="muted-tag">DualSense</span></div>
         <div class="segmented leds" id="leds">
           <button data-led="-1">Auto</button>
@@ -145,9 +173,9 @@
             <button data-vt="xbox360">Xbox 360</button>
             <button data-vt="ds4">DualShock 4</button>
           </div>
-          <div class="effect-hint">Xbox 360 : reconnue par presque tous les jeux PC. DualShock 4 : garde les icônes PlayStation dans les jeux compatibles.</div>
+          <div class="effect-hint">Xbox 360 : reconnue par presque tous les jeux. DualShock 4 : garde les icônes PlayStation.</div>
         </div>
-        <label class="toggle"><input type="checkbox" id="hideController"><i></i><span>Cacher la vraie manette aux jeux<small>Évite que les jeux voient deux manettes (pilote HidHide). Windows peut demander une autorisation.</small></span></label>
+        <label class="toggle"><input type="checkbox" id="hideController"><i></i><span>Cacher la vraie manette aux jeux<small>Évite que les jeux voient deux manettes (pilote HidHide).</small></span></label>
         <div class="status-line" id="hideStatus"></div>
       </div>
 
@@ -219,7 +247,7 @@
 
       <div class="section">
         <button class="btn-ghost" id="selfTestBtn">Vérifier que ça marche</button>
-        <div class="effect-hint">Crée une manette virtuelle temporaire pendant une dizaine de secondes et lit ce que Windows transmet réellement aux jeux. Aucune manette nécessaire.</div>
+        <div class="effect-hint">Crée une manette virtuelle une dizaine de secondes et vérifie ce que les jeux reçoivent vraiment.</div>
         <div class="selftest" id="selfTestOut" hidden></div>
       </div>
       <div class="effect-hint">Certains jeux en ligne interdisent ce genre d'automatisation : vérifie leurs règles.</div>
@@ -278,14 +306,13 @@
           <button class="btn-primary" id="updInstall">Redémarrer et mettre à jour</button>
           <button class="link-btn" id="updNotes">Voir les nouveautés</button>
         </div>
-        <label class="toggle" style="margin-top:12px"><input type="checkbox" id="autoUpdate"><i></i><span>Rechercher automatiquement<small>Au démarrage puis toutes les 6 heures. La nouvelle version se télécharge en arrière-plan et ne s'installe que quand tu cliques.</small></span></label>
+        <label class="toggle" style="margin-top:12px"><input type="checkbox" id="autoUpdate"><i></i><span>Rechercher automatiquement<small>Au démarrage puis toutes les 6 heures. Rien ne s'installe sans ton clic.</small></span></label>
       </div>
 
-      <div class="section roadmap">
-        <div class="eyebrow">Bientôt dans Driftless</div>
-        <ul>
-          <li>Autres manettes : 8BitDo, Xbox et autres modèles compatibles</li>
-        </ul>
+      <div class="section card" id="supportedCard">
+        <div class="eyebrow">Manettes compatibles</div>
+        <div class="supported" id="supportedList"></div>
+        <div class="effect-hint">Avec toutes : remap, zones mortes, correction du drift et scripts. Ta manette n'est pas dans la liste ? Si elle a un mode Xbox (X-input), elle marchera dans ce mode.</div>
       </div>
       <div class="footer-actions">
         <button class="btn-ghost danger" id="quit">Quitter Driftless</button>

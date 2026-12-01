@@ -1,4 +1,4 @@
-import { plain } from './glyphs.js';
+import { plain, familyLabel } from './glyphs.js';
 import { t, num, pct } from './i18n.js';
 
 // Phase 3 : actions automatiques natives (anti-inactivité, auto-clic) + vérification réelle.
@@ -8,6 +8,7 @@ const BUTTONS = [
   ['l1', 'L1'], ['r1', 'R1'], ['l2', 'L2'], ['r2', 'R2'], ['l3', 'L3'], ['r3', 'R3'],
   ['up', 'Haut'], ['down', 'Bas'], ['left', 'Gauche'], ['right', 'Droite'],
   ['share', 'Share / Create'], ['options', 'Options'], ['ps', 'PS'], ['touchpad', 'Pavé tactile'],
+  ['l4', 'L4'], ['r4', 'R4'],
 ];
 const sec = v => num(v, 2);
 
@@ -15,7 +16,17 @@ export function initActions({ $, getSettings, active, commit, editProfile, send,
   let pads = [], virt = null, status = null;
 
   // ---------- réglages ----------
-  $('turboButton').innerHTML = BUTTONS.map(([v, l]) => `<option value="${v}">${plain(v, t(l))}</option>`).join('');
+  // touches proposées : celles de la manette branchée (sinon celles d'une manette PlayStation), avec ses noms
+  let optionsKey = '';
+  function fillTurboButtons() {
+    const avail = pads[0]?.sources;
+    const list = BUTTONS.filter(([v]) => avail ? avail.includes(v) : !['l4', 'r4'].includes(v));
+    const key = list.map(b => b[0]).join() + familyLabel('cross', '');
+    if (key === optionsKey) return;
+    optionsKey = key;
+    $('turboButton').innerHTML = list.map(([v, l]) => `<option value="${v}">${plain(v, t(familyLabel(v, l)).split(' · ')[0])}</option>`).join('');
+  }
+  fillTurboButtons();
 
   // ---------- choisir la touche en appuyant dessus ----------
   let learning = null; // { until, ignore: Set des touches déjà enfoncées au départ }
@@ -185,6 +196,7 @@ export function initActions({ $, getSettings, active, commit, editProfile, send,
     $('afkLight').checked = !!a.light;
     document.querySelectorAll('#afkStick button').forEach(b => b.classList.toggle('active', b.dataset.v === a.stick));
 
+    fillTurboButtons();
     $('turboEnabled').checked = !!tb.enabled;
     $('turboCard').classList.toggle('on', !!tb.enabled);
     if (document.activeElement !== $('turboButton')) $('turboButton').value = tb.button;

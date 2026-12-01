@@ -204,6 +204,7 @@ public sealed class MainForm : Form
         {
             case "ready":
                 _ready = true;
+                Post(new { type = "supported", pads = SupportedPads.All });
                 PushSettings();
                 PushWallpaper();
                 PushUpdate();
@@ -328,7 +329,12 @@ public sealed class MainForm : Form
                 id = p.Id,
                 key = p.Key,
                 kind = p.Kind,
-                model = settings.ModelOverrides.TryGetValue(p.Key, out var m) ? m : p.Kind,
+                // dessin : correction manuelle possible pour les manettes Sony (détection parfois trompée)
+                model = p.Family == "playstation" && settings.ModelOverrides.TryGetValue(p.Key, out var m) ? m : p.Visual,
+                name = p.Family == "playstation" && settings.ModelOverrides.TryGetValue(p.Key, out var m2) ? (m2 == "ds4" ? "DualShock 4" : "DualSense") : p.DisplayName,
+                family = p.Family,
+                caps = p.Caps,
+                sources = p.Sources,
                 connection = p.Connection,
                 output = p.LastOutput,
                 slot = p.Slot,

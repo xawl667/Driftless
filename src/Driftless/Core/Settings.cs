@@ -199,7 +199,7 @@ public sealed class AppSettings
         if (Background is not ("black" or "image" or "wallpaper")) Background = "black";
         if (UiTheme is not ("system" or "dark" or "light")) UiTheme = "system";
         if (Language is not ("system" or "fr" or "en")) Language = "system";
-        if (PreviewModel is not ("ds4" or "dualsense")) PreviewModel = "ds4";
+        if (PreviewModel is not ("ds4" or "dualsense" or "xbox" or "nintendo")) PreviewModel = "ds4";
         foreach (var k in ModelOverrides.Where(m => m.Value is not ("ds4" or "dualsense")).Select(m => m.Key).ToList())
             ModelOverrides.Remove(k);
         BackgroundDim = Math.Clamp(BackgroundDim, 0, 90);

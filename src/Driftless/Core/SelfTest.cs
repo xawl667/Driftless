@@ -15,6 +15,7 @@ public static class SelfTest
     sealed class FakePad : IActionTarget
     {
         public string Id => "driftless-selftest";
+        public string Family => "playstation";
         public void SetScriptLight(Rgb color, double seconds) { }
     }
 

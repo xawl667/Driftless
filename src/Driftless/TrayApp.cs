@@ -160,7 +160,7 @@ public sealed class TrayApp : ApplicationContext
     {
         var pads = _pads.Pads;
         var text = pads.Count == 0 ? Lang.T("Driftless — aucune manette", "Driftless — no controller")
-            : "Driftless — " + string.Join(", ", pads.Select(p => (p.Kind == "ds4" ? "DS4" : "DualSense") + (p.Bluetooth ? " BT" : " USB")));
+            : "Driftless — " + string.Join(", ", pads.Select(p => (p.Kind == "ds4" ? "DS4" : p.DisplayName) + (p.Bluetooth ? " BT" : " USB")));
         _tray.Text = text.Length > 63 ? text[..63] : text;
     }
 

@@ -126,7 +126,7 @@ public sealed class RemapEngine : IDisposable
 
             if (set.VirtualPad && set.HideController && !forceUnhide)
             {
-                var ids = _pads.Pads.Select(p => p.InstanceId).OfType<string>().Distinct(cmp).ToList();
+                var ids = _pads.Pads.SelectMany(p => p.HideIds).Distinct(cmp).ToList();
                 var cmds = new List<string>();
                 if (!state.Apps.Contains(exe, cmp)) cmds.Add("--app-reg " + HidHide.Quote(exe));
                 var toHide = ids.Where(id => !state.Devices.Contains(id, cmp)).ToList();

@@ -1,4 +1,4 @@
-import { iconHtml, plain } from './glyphs.js';
+import { iconHtml, plain, familyLabel, getFamily } from './glyphs.js';
 import { t, num, pct } from './i18n.js';
 
 // Phase 2 : remap des touches, sticks (zones mortes, drift), gâchettes, jeux associés aux profils.
@@ -9,13 +9,25 @@ const SOURCES = [
   ['l1', 'L1'], ['r1', 'R1'], ['l2', 'L2'], ['r2', 'R2'],
   ['l3', 'L3 · clic stick gauche'], ['r3', 'R3 · clic stick droit'],
   ['share', 'Share / Create'], ['options', 'Options'], ['ps', 'Bouton PS'], ['touchpad', 'Clic pavé tactile'], ['mic', 'Micro (DualSense)'],
+  ['l4', 'L4 · bouton supplémentaire'], ['r4', 'R4 · bouton supplémentaire'],
 ];
+// sans manette branchée : les commandes d'une manette PlayStation
+// sans manette branchée : commandes de la disposition affichée en aperçu
+const ALL = SOURCES.map(([k]) => k).filter(k => k !== 'l4' && k !== 'r4');
+const PREVIEW_SOURCES = {
+  playstation: ALL,
+  xbox: ALL.filter(k => k !== 'touchpad' && k !== 'mic'),
+  nintendo: ALL.filter(k => k !== 'mic'),
+};
 const LABEL = Object.fromEntries(SOURCES);
 const XBOX = {
   cross: 'A', circle: 'B', square: 'X', triangle: 'Y', l1: 'LB', r1: 'RB', l2: 'LT', r2: 'RT', l3: 'LS', r3: 'RS',
   share: 'Back', options: 'Start', ps: 'Guide', touchpad: 'Back', up: '↑', down: '↓', left: '←', right: '→',
 };
-const PAD_TARGETS = SOURCES.map(([k]) => k).filter(k => k !== 'mic'); // aucune manette virtuelle n'a de bouton micro
+// aucune manette virtuelle n'a de bouton micro ni de boutons supplémentaires
+const PAD_TARGETS = SOURCES.map(([k]) => k).filter(k => !['mic', 'l4', 'r4'].includes(k));
+/** Libellé d'une commande selon la disposition de la manette branchée. */
+const labelOf = k => t(familyLabel(k, LABEL[k]));
 
 const KEYS = [
   ...'ABCDEFGHIJKLMNOPQRSTUVWXYZ'.split('').map(c => [c.charCodeAt(0), c]),
@@ -35,6 +47,7 @@ export function initRemap({ $, getSettings, active, commit, editProfile, send, o
   let pads = [];
   let virt = null;
   let calibrating = {};   // stick -> fin prévue
+  let autoNote = '', autoNoteAt = 0;
 
   const isOn = name => name && document.querySelector(`.tab[data-tab="${name}"]`)?.hidden === false;
 
@@ -50,11 +63,20 @@ export function initRemap({ $, getSettings, active, commit, editProfile, send, o
     if (!s || !virt) return;
     const type = s.virtualType === 'ds4' ? 'DualShock 4' : 'Xbox 360';
     let text = '', cls = '';
-    if (!s.virtualPad) text = t('Désactivé : les jeux voient ta vraie manette, sans remap ni zones mortes.');
+    const main = pads[0];
+    const changes = Object.keys(active()?.mapping ?? {}).length;
+    if (!s.virtualPad && changes) {
+      text = t('Désactivé : tes changements de touches n\'arrivent pas aux jeux. Active le remap ci-dessus.'); cls = 'warn';
+    } else if (!s.virtualPad && main && main.family !== 'playstation' && main.kind !== 'xinput') {
+      // manettes D-input (8BitDo en mode B, Switch Pro…) : presque aucun jeu PC ne les gère telles quelles
+      text = t('Désactivé : la plupart des jeux ne reconnaissent pas cette manette telle quelle. Active le remap pour qu\'ils voient une manette Xbox 360.'); cls = 'warn';
+    } else if (!s.virtualPad) text = t('Désactivé : les jeux voient ta vraie manette, sans remap ni zones mortes.');
     else if (virt.status === 'missing') { text = t('Pilote ViGEmBus introuvable. Installe-le depuis github.com/nefarius/ViGEmBus puis relance Driftless.'); cls = 'err'; }
     else if (virt.status === 'error') { text = t('Erreur de la manette virtuelle : {e}', { e: virt.error ?? t('inconnue') }); cls = 'err'; }
     else if (virt.count > 0) { text = t('Actif : les jeux voient une manette {type}.', { type }); cls = 'ok'; }
     else text = t('En attente d\'une manette branchée…');
+    // message de l'activation automatique, quelques secondes
+    if (autoNote && performance.now() - autoNoteAt < 6000) { text = autoNote; cls = 'ok'; }
     setStatus('vStatus', text, cls);
 
     const h = virt.hidhide;
@@ -105,7 +127,8 @@ export function initRemap({ $, getSettings, active, commit, editProfile, send, o
     const s = getSettings();
     const xbox = s.virtualType !== 'ds4';
     const opt = (v, l) => `<option value="${v}"${v === selected ? ' selected' : ''}>${escapeHtml(l)}</option>`;
-    return `<optgroup label="${t('Manette')}">${PAD_TARGETS.map(k => opt('pad:' + k, plain(k, t(LABEL[k]).split(' · ')[0]) + (xbox && XBOX[k] && !'↑↓←→'.includes(XBOX[k]) ? `  (${XBOX[k]})` : ''))).join('')}
+    const sonyNames = getFamily() === 'playstation';
+    return `<optgroup label="${t('Manette')}">${PAD_TARGETS.map(k => opt('pad:' + k, plain(k, labelOf(k).split(' · ')[0]) + (sonyNames && xbox && XBOX[k] && !'↑↓←→'.includes(XBOX[k]) ? `  (${XBOX[k]})` : ''))).join('')}
       ${opt('none', t('Désactivée'))}</optgroup>
       <optgroup label="${t('Clavier')}">${KEYS.map(([vk, l]) => opt('key:' + vk, t(l))).join('')}</optgroup>
       <optgroup label="${t('Souris')}">${MOUSE.map(([v, l]) => opt(v, t(l))).join('')}</optgroup>`;
@@ -115,20 +138,38 @@ export function initRemap({ $, getSettings, active, commit, editProfile, send, o
   function renderMapping() {
     const s = getSettings();
     const p = active();
-    const key = p.id + JSON.stringify(p.mapping) + s.virtualType;
+    const main = pads[0];
+    const avail = main?.sources ?? PREVIEW_SOURCES[getFamily()] ?? ALL;
+    const key = p.id + JSON.stringify(p.mapping) + s.virtualType + getFamily() + avail.join();
     if (key === mapKey) return;
     mapKey = key;
     const list = $('mapList');
     list.innerHTML = '';
-    for (const [src, label] of SOURCES) {
-      const target = p.mapping[src] ?? 'pad:' + src;
+    for (const [src] of SOURCES) {
+      if (!avail.includes(src)) continue;
+      const label = labelOf(src);
+      // par défaut : la même commande ; L4 / R4 n'ont pas d'équivalent sur la manette virtuelle, donc « Désactivée »
+      const def = PAD_TARGETS.includes(src) ? 'pad:' + src : 'none';
+      const target = p.mapping[src] ?? def;
       const row = document.createElement('label');
       row.className = 'map-row' + (p.mapping[src] ? ' changed' : '');
-      row.innerHTML = `<i class="press-dot" data-src="${src}"></i><span class="map-src">${iconHtml(src, t(label))}</span><select>${targetOptions(target)}</select>`;
-      row.querySelector('select').onchange = e => editProfile(pr => {
-        if (e.target.value === 'pad:' + src) delete pr.mapping[src];
-        else pr.mapping[src] = e.target.value;
-      });
+      row.innerHTML = `<i class="press-dot" data-src="${src}"></i><span class="map-src">${iconHtml(src, label)}</span><select>${targetOptions(target)}</select>`;
+      row.querySelector('select').onchange = e => {
+        const s = getSettings();
+        const changed = e.target.value !== def;
+        // un remap ne sert à rien sans la manette virtuelle : on l'active pour l'utilisateur
+        if (changed && !s.virtualPad) {
+          s.virtualPad = true;
+          if (main?.family !== 'playstation') s.virtualType = 'xbox360';
+          autoNote = t('Remap activé automatiquement : il est nécessaire pour que ce changement arrive au jeu.');
+          autoNoteAt = performance.now();
+          setTimeout(renderStatus, 6100);
+        }
+        editProfile(pr => {
+          if (changed) pr.mapping[src] = e.target.value;
+          else delete pr.mapping[src];
+        });
+      };
       list.appendChild(row);
     }
   }
@@ -175,12 +216,13 @@ export function initRemap({ $, getSettings, active, commit, editProfile, send, o
       sec.querySelector('[data-act=reset]').onclick = () => editProfile(p => { p[prop] = { ...STICK_DEFAULT }; });
       sec.querySelector('[data-act=cal]').onclick = () => startCalibration(stick, sec);
       sec.dataset.stick = stick;
+      sec.dataset.family = getFamily();
       box.appendChild(sec);
     }
 
     const tbox = $('triggerPanels');
     tbox.innerHTML = '';
-    for (const [name, title] of [['l2', 'L2'], ['r2', 'R2']]) {
+    for (const [name, title] of [['l2', familyLabel('l2', 'L2')], ['r2', familyLabel('r2', 'R2')]]) {
       const prop = name === 'l2' ? 'l2Trigger' : 'r2Trigger';
       const row = document.createElement('div');
       row.className = 'trigger-panel';
@@ -348,6 +390,8 @@ export function initRemap({ $, getSettings, active, commit, editProfile, send, o
   buildSticks();
 
   return {
+    /** Disposition changée (autre manette branchée) : les libellés fixes sont reconstruits. */
+    rebuild() { buildSticks(); mapKey = ''; },
     /** Après chaque changement de réglages. */
     render() {
       const s = getSettings();
