@@ -23,7 +23,7 @@ const reducedMotion = () => document.documentElement.classList.contains('reduce-
 if (window.__reduceMotion) document.documentElement.classList.add('reduce-motion');
 
 // ---------- lancement : le D se dessine, puis s'efface dès que l'interface est prête ----------
-const SPLASH_MIN = 1850;   // temps pour voir l'animation en entier (ms depuis l'ouverture de la page)
+const SPLASH_MIN = 2250;   // temps pour voir l'animation en entier (ms depuis l'ouverture de la page)
 let splashGone = false;
 if (sessionStorage.getItem('splashSeen')) { $('splash').classList.add('instant'); splashGone = true; }
 sessionStorage.setItem('splashSeen', '1');

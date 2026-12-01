@@ -13,20 +13,26 @@
   <main class="pad-stage"><div class="pad" id="pad"></div></main>
   <!-- lancement : le D se dessine, puis s'efface quand l'interface est prête -->
   <div class="splash" id="splash" aria-hidden="true">
-    <svg class="splash-logo" viewBox="0 0 100 100">
-      <defs>
-        <linearGradient id="splashGrad" x1="0.3" y1="0" x2="0.55" y2="1">
-          <stop offset="0" stop-color="#16e0ff"/>
-          <stop offset="0.5" stop-color="#7d68ff"/>
-          <stop offset="1" stop-color="#ff4fe6"/>
-        </linearGradient>
-        <filter id="splashBlur" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="6"/></filter>
-      </defs>
-      <path class="splash-glow" d="M35 24.5 H52 A25.5 25.5 0 0 1 52 75.5 H35" pathLength="100"/>
-      <rect class="splash-bar" x="22" y="18" width="13" height="64" rx="1.5"/>
-      <path class="splash-bowl" d="M35 24.5 H52 A25.5 25.5 0 0 1 52 75.5 H35" pathLength="100"/>
-    </svg>
-    <div class="splash-word" data-no-i18n>Driftless</div>
+    <div class="splash-mark">
+      <i class="splash-bloom"></i>
+      <svg class="splash-logo" viewBox="0 0 100 100">
+        <defs>
+          <linearGradient id="splashGrad" x1="0.3" y1="0" x2="0.55" y2="1">
+            <stop offset="0" stop-color="#16e0ff"/>
+            <stop offset="0.5" stop-color="#7d68ff"/>
+            <stop offset="1" stop-color="#ff4fe6"/>
+          </linearGradient>
+          <filter id="splashBlur" x="-40%" y="-40%" width="180%" height="180%"><feGaussianBlur stdDeviation="6"/></filter>
+          <filter id="splashSpark" x="-100%" y="-100%" width="300%" height="300%"><feGaussianBlur stdDeviation="2.4"/></filter>
+        </defs>
+        <!-- la courbe coule comme un trait de lumière, tête lumineuse en avant ; la barre passe par-dessus ses bouts arrondis -->
+        <path class="splash-glow" d="M35 24.5 H52 A25.5 25.5 0 0 1 52 75.5 H35" pathLength="100"/>
+        <path class="splash-bowl" d="M35 24.5 H52 A25.5 25.5 0 0 1 52 75.5 H35" pathLength="100"/>
+        <path class="splash-spark" d="M35 24.5 H52 A25.5 25.5 0 0 1 52 75.5 H35" pathLength="100"/>
+        <rect class="splash-bar" x="22" y="18" width="13" height="64" rx="1.5"/>
+      </svg>
+    </div>
+    <div class="splash-word" data-no-i18n><span style="--i:0">D</span><span style="--i:1">r</span><span style="--i:2">i</span><span style="--i:3">f</span><span style="--i:4">t</span><span style="--i:5">l</span><span style="--i:6">e</span><span style="--i:7">s</span><span style="--i:8">s</span></div>
   </div>
 
   <!-- manettes connectées -->

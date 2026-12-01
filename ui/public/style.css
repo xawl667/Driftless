@@ -150,22 +150,54 @@ body.no-light .stage-glow { opacity: 0; }
 [data-theme="light"] .splash { --sp-bg: #fbfbfc; --sp-fg: #18181b; --sp-bar: #2d3038; }
 @media (prefers-color-scheme: light) { :root:not([data-theme]) .splash { --sp-bg: #fbfbfc; --sp-fg: #18181b; --sp-bar: #2d3038; } }
 .splash.done { opacity: 0; visibility: hidden; pointer-events: none; }
-.splash-logo { width: 116px; height: 116px; overflow: visible; transition: transform 0.6s cubic-bezier(0.2, 0.7, 0.2, 1), opacity 0.35s ease; }
-.splash.done .splash-logo { transform: scale(1.1); opacity: 0; }
-.splash.done .splash-word { opacity: 0; transition: opacity 0.25s; }
-/* 1. la barre monte  2. la courbe se trace  3. le halo s'allume  4. le nom se pose */
-.splash-bar { fill: var(--sp-bar); transform-box: fill-box; transform-origin: 50% 100%; transform: scaleY(0); animation: sp-bar 0.5s cubic-bezier(0.16, 1, 0.3, 1) 0.12s forwards; }
-.splash-bowl { fill: none; stroke: url(#splashGrad); stroke-width: 13; stroke-dasharray: 100; stroke-dashoffset: 100; animation: sp-draw 0.85s cubic-bezier(0.65, 0, 0.35, 1) 0.34s forwards; }
-.splash-glow { fill: none; stroke: url(#splashGrad); stroke-width: 16; filter: url(#splashBlur); opacity: 0; animation: sp-glow 1.4s ease-out 1s forwards; }
-.splash-word {
-  font-family: var(--display); font-weight: 600; font-size: 21px; color: var(--sp-fg);
-  letter-spacing: 0.5em; padding-left: 0.5em; opacity: 0; transform: translateY(6px);
-  animation: sp-word 0.75s cubic-bezier(0.2, 0.7, 0.2, 1) 0.9s forwards;
+.splash-mark { position: relative; width: 116px; height: 116px; transition: transform 0.7s cubic-bezier(0.2, 0.7, 0.2, 1), opacity 0.45s ease, filter 0.6s ease; }
+.splash.done .splash-mark { transform: scale(1.16); opacity: 0; filter: blur(8px); }
+.splash.done .splash-word { opacity: 0; filter: blur(6px); transition: opacity 0.3s, filter 0.4s; }
+.splash-logo { position: relative; width: 100%; height: 100%; overflow: visible;
+  /* le logo entier arrive comme posé sur un ressort : un peu petit, un peu penché, puis se cale */
+  animation: sp-settle 1.3s cubic-bezier(0.34, 1.4, 0.5, 1) both; }
+/* halo ambiant : une lueur qui gonfle derrière le logo puis respire doucement */
+.splash-bloom {
+  position: absolute; inset: -60%; border-radius: 50%; pointer-events: none; opacity: 0;
+  background: radial-gradient(closest-side, rgba(125, 104, 255, 0.16), rgba(22, 224, 255, 0.16) 42%, rgba(255, 79, 230, 0.1) 66%, transparent);
+  filter: blur(14px);
+  animation: sp-bloom 1.2s cubic-bezier(0.2, 0.7, 0.2, 1) 0.75s forwards, sp-breathe 2.6s ease-in-out 1.95s infinite;
 }
-@keyframes sp-bar { to { transform: scaleY(1); } }
+[data-theme="light"] .splash-bloom { mix-blend-mode: multiply; }
+/* 1. la barre pousse avec un léger rebond */
+.splash-bar { fill: var(--sp-bar); transform-box: fill-box; transform-origin: 50% 100%; transform: scaleY(0);
+  animation: sp-bar 0.75s linear 0.08s forwards; }
+/* 2. la courbe coule : bouts arrondis, trait qui s'épaissit en avançant */
+.splash-bowl { fill: none; stroke: url(#splashGrad); stroke-linecap: round; stroke-width: 9; stroke-dasharray: 100 120; stroke-dashoffset: 100; opacity: 0;
+  animation: sp-draw 1s cubic-bezier(0.55, 0.05, 0.25, 1) 0.36s forwards, sp-swell 1s ease-out 0.36s forwards; }
+/* tête lumineuse qui précède le trait, puis s'éteint en arrivant */
+.splash-spark { fill: none; stroke: #ffffff; stroke-linecap: round; stroke-width: 11; stroke-dasharray: 0.01 200; stroke-dashoffset: 0;
+  filter: url(#splashSpark); opacity: 0;
+  animation: sp-spark 1s cubic-bezier(0.55, 0.05, 0.25, 1) 0.36s forwards, sp-spark-fade 1s linear 0.36s forwards; }
+/* 3. le trait s'illumine et respire */
+.splash-glow { fill: none; stroke: url(#splashGrad); stroke-width: 16; stroke-linecap: round; filter: url(#splashBlur); opacity: 0;
+  animation: sp-glow 1.1s ease-out 1.05s forwards, sp-breathe-glow 2.6s ease-in-out 2.15s infinite; }
+/* 4. le nom se révèle lettre par lettre, du flou au net */
+.splash-word { font-family: var(--display); font-weight: 600; font-size: 21px; color: var(--sp-fg); letter-spacing: 0.08em; padding-left: 0.08em; display: flex; }
+.splash-word span { display: inline-block; opacity: 0; filter: blur(7px); transform: translateY(7px);
+  animation: sp-letter 0.7s cubic-bezier(0.2, 0.7, 0.2, 1) forwards; animation-delay: calc(1s + var(--i) * 45ms); }
+
+@keyframes sp-settle { 0% { transform: scale(0.9) rotate(-4deg); } 100% { transform: none; } }
+@keyframes sp-bar {
+  0% { transform: scaleY(0) scaleX(0.85); animation-timing-function: cubic-bezier(0.3, 0, 0.2, 1); }
+  55% { transform: scaleY(1.07) scaleX(0.96); animation-timing-function: ease-in-out; }
+  78% { transform: scaleY(0.98) scaleX(1.01); animation-timing-function: ease-in-out; }
+  100% { transform: scaleY(1) scaleX(1); }
+}
 @keyframes sp-draw { to { stroke-dashoffset: 0; } }
-@keyframes sp-glow { 0% { opacity: 0; } 45% { opacity: 0.8; } 100% { opacity: 0.4; } }
-@keyframes sp-word { to { opacity: 1; transform: none; letter-spacing: 0.08em; padding-left: 0.08em; } }
+@keyframes sp-swell { 0% { stroke-width: 7; opacity: 0; } 4% { opacity: 1; } 70% { stroke-width: 14; } 100% { stroke-width: 13; opacity: 1; } }
+@keyframes sp-spark { to { stroke-dashoffset: -100; } }
+@keyframes sp-spark-fade { 0% { opacity: 0; } 10% { opacity: 0.95; } 68% { opacity: 0.85; } 90%, 100% { opacity: 0; } }
+@keyframes sp-glow { 0% { opacity: 0; } 40% { opacity: 0.85; } 100% { opacity: 0.45; } }
+@keyframes sp-breathe-glow { 0%, 100% { opacity: 0.45; } 50% { opacity: 0.7; } }
+@keyframes sp-bloom { from { opacity: 0; transform: scale(0.55); } to { opacity: 1; transform: none; } }
+@keyframes sp-breathe { 0%, 100% { transform: scale(1); opacity: 1; } 50% { transform: scale(1.06); opacity: 0.8; } }
+@keyframes sp-letter { to { opacity: 1; filter: none; transform: none; } }
 /* déjà vue dans cette session (changement de langue) : pas de deuxième lancement */
 .splash.instant { display: none; }
 
@@ -687,3 +719,6 @@ dialog input:focus { border-color: var(--line-3); box-shadow: 0 0 0 3px var(--li
 .setup-go { padding: 10px 22px; font-size: 13.5px; border-radius: 10px; }
 .setup-note { margin: 12px 0 0; font-size: 12px; color: var(--dim); }
 .flush-hint { margin: 0; }
+/* thème clair : la tête lumineuse prend la couleur du logo (le blanc disparaîtrait sur le fond clair) */
+[data-theme="light"] .splash-spark { stroke: #8f7bff; }
+@media (prefers-color-scheme: light) { :root:not([data-theme]) .splash-spark { stroke: #8f7bff; } }
