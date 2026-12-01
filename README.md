@@ -154,7 +154,7 @@ L'application utilise **.NET 8, WinForms et WebView2** pour la partie Windows, a
 
 ## Développé avec
 
-Driftless a été conçu et développé avec l'aide de deux assistants IA, **Claude** (Anthropic) et **ChatGPT** (OpenAI), réunis dans ce projet sous le nom de modèle **Astra**.
+Driftless a été conçu et développé avec l'aide de moi même et mes deux assistants IA : **Claude, avec le modèle Opus 5.5** (Anthropic), et **ChatGPT, avec le modèle GPT 6 Astra** (OpenAI).
 
 ## Crédits
 
