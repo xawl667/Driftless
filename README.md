@@ -4,7 +4,7 @@ Driftless est une application Windows que j'ai développée pour personnaliser e
 
 L'idée est simple : pouvoir configurer sa manette comme on le souhaite, sans devoir passer par plusieurs logiciels différents.
 
-Couleur de la lumière, remapping des touches, réglage des sticks, profils par jeu, automatisations… tout est regroupé dans une seule application.
+Couleur de la LED, remapping des touches, réglage des sticks, profils par jeu, automatisations… tout est regroupé dans une seule application.
 
 **Manettes prises en charge :** PlayStation, Xbox, Nintendo Switch Pro et 8BitDo, en USB et Bluetooth selon le modèle.
 
@@ -16,6 +16,7 @@ Couleur de la lumière, remapping des touches, réglage des sticks, profils par 
 
 \<<img width="1919" height="1027" alt="image" src="https://github.com/user-attachments/assets/676c3837-a874-4cbd-9292-f791489a72eb" />
 >
+<img width="1919" height="1029" alt="image" src="https://github.com/user-attachments/assets/100f8350-b650-43db-8df2-441ed04e4930" />
 
 
 
