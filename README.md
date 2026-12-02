@@ -41,10 +41,6 @@ Couleur de la lumière, remapping des touches, réglage des sticks, profils par 
 - Calibration automatique du drift.
 - Retour des vibrations des jeux vers la manette physique.
 
-\<!-- SCREENSHOT 4 : Capture des réglages des sticks et zones mortes -->
-
-
-
 ### Profils
 
 - Plusieurs profils personnalisables.
@@ -85,9 +81,6 @@ Attention : certaines automatisations peuvent être interdites par les règles d
 Les fonctionnalités disponibles dépendent du modèle et du mode de connexion.
 
 Driftless utilise les vrais dessins et les noms de touches de chaque famille de manettes.
-
-\<!-- SCREENSHOT 5 : Montrer plusieurs manettes reconnues dans Driftless -->
-
 
 
 ## Installation
@@ -182,4 +175,4 @@ Les licences des dépendances sont conservées dans le projet.
 
 ---
 
-Projet indépendant développé par moi, avec l'aide d'outils d'IA sur certaines parties.
+Projet indépendant développé par moi, mon gars Claude et son ptit frère ChatGPT.
