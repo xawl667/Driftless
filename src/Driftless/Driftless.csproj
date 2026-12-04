@@ -8,7 +8,7 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <AssemblyName>Driftless</AssemblyName>
     <RootNamespace>Driftless</RootNamespace>
-    <Version>0.4.0</Version>
+    <Version>0.4.1</Version>
     <Product>Driftless</Product>
     <Description>Lightbar, synchro musicale, Ambilight, profils, remap, zones mortes, anti-inactivité et auto-clic pour manettes DualShock 4 et DualSense</Description>
     <ApplicationIcon>Assets\icon.ico</ApplicationIcon>

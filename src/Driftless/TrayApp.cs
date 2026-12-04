@@ -26,6 +26,7 @@ public sealed class TrayApp : ApplicationContext
     {
         _ui = new WindowsFormsSynchronizationContext(); // créé sur le thread UI
         Autostart.Apply(_settings.Current.StartWithWindows);
+        Task.Run(Updater.SyncInstalledVersion);
 
         _pads.Start();
         _lighting = new LightingEngine(_pads, _settings);
@@ -88,6 +89,7 @@ public sealed class TrayApp : ApplicationContext
     }
 
     public SettingsStore Settings => _settings;
+    public DiscordPresence Discord => _discord;
     public ControllerManager Pads => _pads;
     public LightingEngine Lighting => _lighting;
     public RemapEngine Remap => _remap;

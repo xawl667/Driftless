@@ -351,4 +351,8 @@ export const EN = {
   "Coupe l'animation de lancement, les fondus et les aperçus animés": "Turns off the launch animation, fades and animated previews",
   "Afficher sur Discord": "Show on Discord",
   "Tes amis voient ton jeu, ta manette et ton profil. Discord doit être ouvert sur ce PC.": "Your friends see your game, controller and profile. Discord must be running on this PC.",
+  "Discord a refusé le statut : {e}": "Discord rejected the status: {e}",
+  "Discord n'est pas ouvert sur ce PC.": "Discord isn't running on this PC.",
+  "Visible sur ton profil Discord.": "Showing on your Discord profile.",
+  "Connecté à Discord.": "Connected to Discord.",
 };

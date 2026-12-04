@@ -245,6 +245,23 @@ public sealed class Updater : IDisposable
             { UseShellExecute = false, WorkingDirectory = Path.GetDirectoryName(target)! });
     }
 
+    /// <summary>
+    /// Installé avec Driftless-Setup puis mis à jour tout seul : Windows (Paramètres → Applications) afficherait encore
+    /// la version de l'installation. On y écrit la version qui tourne, seulement si c'est bien cette installation-là.
+    /// </summary>
+    public static void SyncInstalledVersion()
+    {
+        try
+        {
+            using var key = Microsoft.Win32.Registry.CurrentUser.OpenSubKey(
+                @"Software\Microsoft\Windows\CurrentVersion\Uninstall\{7D3A1C52-8E4B-4F2A-9C61-2B5D0E7F4A18}_is1", writable: true);
+            if (key?.GetValue("InstallLocation") is not string dir || Environment.ProcessPath is not { } exe) return;
+            if (!string.Equals(Path.GetFullPath(dir).TrimEnd('\\'), Path.GetDirectoryName(exe), StringComparison.OrdinalIgnoreCase)) return;
+            if ((key.GetValue("DisplayVersion") as string) != CurrentText) key.SetValue("DisplayVersion", CurrentText);
+        }
+        catch { /* pas bloquant */ }
+    }
+
     /// <summary>Supprime les téléchargements déjà installés (l'installeur peut encore tourner quelques instants).</summary>
     static void CleanUp()
     {

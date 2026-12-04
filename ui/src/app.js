@@ -129,6 +129,18 @@ onMessage(msg => {
   if (msg.type === 'supported') { supported = msg.pads; renderSupported(); }
 });
 
+// ---------- statut Discord (Réglages) ----------
+function renderDiscord(d) {
+  const el = $('discordStatus');
+  if (!d || d.status === 'off') { el.hidden = true; return; }
+  const [text, cls] = d.status === 'error' ? [t('Discord a refusé le statut : {e}', { e: d.error ?? '?' }), 'err']
+    : d.status === 'waiting' ? [t("Discord n'est pas ouvert sur ce PC."), '']
+    : d.showing ? [t('Visible sur ton profil Discord.'), 'ok'] : [t('Connecté à Discord.'), 'ok'];
+  if (el.textContent !== text) el.textContent = text;
+  el.className = 'discord-status' + (cls ? ' ' + cls : '');
+  el.hidden = false;
+}
+
 // ---------- manettes compatibles (Réglages) ----------
 let supported = [];
 const FEATURES = {
@@ -196,6 +208,7 @@ function onState(msg) {
   renderPads();
   renderHome();
   renderSupported();
+  renderDiscord(msg.discord);
   setup.onState();
   remap.onState(msg);
   actions.onState(msg);

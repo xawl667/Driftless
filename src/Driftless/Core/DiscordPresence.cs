@@ -22,6 +22,22 @@ public sealed class DiscordPresence : IDisposable
     NamedPipeClientStream? _pipe;
     string? _lastSent;
 
+    /// <summary>off (réglage coupé) | waiting (Discord pas ouvert) | connected | error</summary>
+    public string Status { get; private set; } = "waiting";
+    /// <summary>Dernier refus de Discord (texte de Discord), pour le diagnostic.</summary>
+    public string? Error { get; private set; }
+    /// <summary>Une activité est actuellement affichée sur le profil.</summary>
+    public bool Showing { get; private set; }
+    public event Action? Changed;
+
+    void SetStatus(string status, string? error = null)
+    {
+        if (status == Status && error == Error) return;
+        Status = status; Error = error;
+        if (error != null) Diag.Error("statut Discord", new Exception(error));
+        Changed?.Invoke();
+    }
+
     /// <param name="build">Activité à afficher, ou null pour ne rien montrer.</param>
     /// <param name="enabled">Réglage « Afficher sur Discord ».</param>
     public DiscordPresence(Func<JsonObject?> build, Func<bool> enabled)
@@ -44,11 +60,13 @@ public sealed class DiscordPresence : IDisposable
                 if (!_enabled())
                 {
                     if (_pipe != null) { await SendActivityAsync(null, token); Close(); }
+                    SetStatus("off");
                     await WaitAsync(TimeSpan.FromSeconds(3), token);
                     continue;
                 }
                 if (_pipe == null && !await ConnectAsync(token))
                 {
+                    SetStatus("waiting");
                     await WaitAsync(TimeSpan.FromSeconds(15), token); // Discord fermé : on réessaie de temps en temps
                     continue;
                 }
@@ -57,8 +75,10 @@ public sealed class DiscordPresence : IDisposable
                 // Discord limite les mises à jour (5 par 20 s) : seulement quand ça change
                 if (json != _lastSent)
                 {
-                    await SendActivityAsync(activity, token);
+                    var refused = await SendActivityAsync(activity, token);
                     _lastSent = json;
+                    Showing = activity != null && refused == null;
+                    SetStatus(refused == null ? "connected" : "error", refused);
                 }
                 await WaitAsync(TimeSpan.FromSeconds(5), token);
             }
@@ -67,6 +87,7 @@ public sealed class DiscordPresence : IDisposable
             {
                 // Discord fermé ou redémarré : on se reconnectera
                 Close();
+                SetStatus("waiting");
                 try { await WaitAsync(TimeSpan.FromSeconds(10), token); } catch { break; }
             }
         }
@@ -100,7 +121,8 @@ public sealed class DiscordPresence : IDisposable
         return false;
     }
 
-    async Task SendActivityAsync(JsonObject? activity, CancellationToken token)
+    /// <returns>null si Discord a accepté, sinon son message d'erreur.</returns>
+    async Task<string?> SendActivityAsync(JsonObject? activity, CancellationToken token)
     {
         await WriteAsync(1, new JsonObject
         {
@@ -108,7 +130,8 @@ public sealed class DiscordPresence : IDisposable
             ["args"] = new JsonObject { ["pid"] = Environment.ProcessId, ["activity"] = activity },
             ["nonce"] = Guid.NewGuid().ToString(),
         }, token);
-        await ReadAsync(token); // réponse de Discord (on la lit pour ne pas encombrer le canal)
+        var (_, reply) = await ReadAsync(token);
+        return (string?)reply?["evt"] == "ERROR" ? (string?)reply?["data"]?["message"] ?? "refusé par Discord" : null;
     }
 
     async Task WriteAsync(int op, JsonObject payload, CancellationToken token)
@@ -140,6 +163,7 @@ public sealed class DiscordPresence : IDisposable
         try { _pipe?.Dispose(); } catch { }
         _pipe = null;
         _lastSent = null;
+        Showing = false;
     }
 
     public void Dispose()
@@ -153,11 +177,21 @@ public sealed class DiscordPresence : IDisposable
     /// <summary>
     /// Ce que voient tes amis : « Joue à Elden Ring » / « DualSense · Bluetooth · 72 % », profil en info-bulle,
     /// logo Driftless et icône du type de manette (images envoyées sur le portail Discord : driftless, playstation, xbox, nintendo, generic).
-    /// Rien quand aucune manette n'est branchée.
+    /// Sans manette : seulement quand la fenêtre de Driftless est ouverte.
     /// </summary>
     public static JsonObject? Describe(Controller? pad, string? profile, (string Title, DateTimeOffset Since)? game, bool windowOpen, DateTimeOffset padSince)
     {
-        if (pad == null) return null;
+        if (pad == null)
+        {
+            if (!windowOpen) return null;
+            return new JsonObject
+            {
+                ["details"] = Lang.T("Prépare sa manette", "Setting up their controller"),
+                ["timestamps"] = new JsonObject { ["start"] = padSince.ToUnixTimeSeconds() },
+                ["assets"] = new JsonObject { ["large_image"] = "driftless", ["large_text"] = $"Driftless {Updater.CurrentText}" },
+                ["buttons"] = new JsonArray(new JsonObject { ["label"] = Lang.T("Télécharger Driftless", "Get Driftless"), ["url"] = DownloadUrl }),
+            };
+        }
         var input = pad.Snapshot();
         string conn = pad.Connection switch
         {

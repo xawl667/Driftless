@@ -722,3 +722,8 @@ dialog input:focus { border-color: var(--line-3); box-shadow: 0 0 0 3px var(--li
 /* thème clair : la tête lumineuse prend la couleur du logo (le blanc disparaîtrait sur le fond clair) */
 [data-theme="light"] .splash-spark { stroke: #8f7bff; }
 @media (prefers-color-scheme: light) { :root:not([data-theme]) .splash-spark { stroke: #8f7bff; } }
+
+/* état de la connexion à Discord, sous l'interrupteur */
+.toggle small.discord-status { margin-top: 5px; color: var(--dim); }
+.toggle small.discord-status.ok { color: var(--ok); }
+.toggle small.discord-status.err { color: var(--err); }

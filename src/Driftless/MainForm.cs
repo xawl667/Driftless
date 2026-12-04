@@ -417,7 +417,8 @@ public sealed class MainForm : Form
         var act = remap.Actions.Status();
         var actions = new { afk = act.Afk, turbo = act.Turbo, afkMoving = act.AfkMoving, turboOn = act.TurboOn, error = remap.ActionError,
                             hotkeyFailed = _app.Hotkeys.Failed };
-        Post(new { type = "state", preview = _app.Lighting.Preview.ToArray(), pads, virt, actions });
+        var discord = new { status = _app.Discord.Status, showing = _app.Discord.Showing, error = _app.Discord.Error };
+        Post(new { type = "state", preview = _app.Lighting.Preview.ToArray(), pads, virt, actions, discord });
     }
 
     void Post(object message)
